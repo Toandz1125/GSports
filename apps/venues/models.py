@@ -225,6 +225,12 @@ class OwnerVenueRequest(models.Model):
         if self.request_type in {self.CREATE, self.UPDATE}:
             if not isinstance(payload, dict):
                 errors['payload'] = 'Payload phải là object.'
+    def stars_list(self):
+        avg = self.rating_avg
+        stars = []
+        for i in range(1, 6):
+            if avg >= i:
+                stars.append('full')
             else:
                 if not (payload.get('name') or '').strip():
                     errors['payload'] = 'Payload tạo/cập nhật cơ sở cần có tên cơ sở.'

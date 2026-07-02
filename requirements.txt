@@ -4,3 +4,5 @@ pillow==10.3.0
 python-decouple==3.8
 channels[daphne]==4.2.0
 redis==5.0.4
+whitenoise>=6.5.0
+
