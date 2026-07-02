@@ -8,7 +8,7 @@ from decimal import Decimal
 import json
 
 from .models import Wallet, WalletTransaction, Payment, Promotion
-from core.models import MockBooking
+from apps.bookings.models import Booking
 
 @login_required
 def wallet_page(request):
@@ -25,7 +25,7 @@ def wallet_page(request):
 @login_required
 def checkout_page(request, booking_id):
     """Trang thanh toán"""
-    booking = get_object_or_404(MockBooking, id=booking_id, user=request.user)
+    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
     wallet, _ = Wallet.objects.get_or_create(user=request.user)
     
     context = {
@@ -47,7 +47,7 @@ def process_payment(request):
         promo_code = data.get('promo_code')
         final_amount = Decimal(str(data.get('final_amount', 0)))
         
-        booking = get_object_or_404(MockBooking, id=booking_id, user=request.user)
+        booking = get_object_or_404(Booking, id=booking_id, user=request.user)
         wallet = Wallet.objects.get(user=request.user)
         
         if method == 'WALLET' and wallet.balance < final_amount:
