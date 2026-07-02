@@ -1,9 +1,16 @@
+from datetime import timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.db import transaction as django_transaction
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
+from django.utils import timezone
 from django.urls import resolve, reverse
-from apps.accounts.models import CustomerProfile, OwnerProfile, OwnerRegistrationRequest, Role, UserRole, Wallet
+from apps.accounts.models import CustomerProfile, OwnerProfile, OwnerRegistrationRequest, Role, UserRole, Wallet, WalletTransaction
 from apps.accounts.forms import CustomerRegistrationForm, OwnerRegistrationForm, ChangePasswordForm, UserProfileForm
+from apps.accounts import services as wallet_services
 
 
 User = get_user_model()
@@ -354,6 +361,223 @@ class DashboardSidebarTemplateTests(TestCase):
         self.assertNotIn('id="nav-owner-services"', html)
         self.assertNotIn('<span>Quản lý dịch vụ</span>', html)
         self.assertNotIn('<span>Quản lý cơ sở</span>', html)
+
+
+class WalletFeatureTests(TestCase):
+    def setUp(self):
+        self.customer_role, _ = Role.objects.get_or_create(name=Role.CUSTOMER)
+        self.owner_role, _ = Role.objects.get_or_create(name=Role.OWNER)
+        self.staff_role, _ = Role.objects.get_or_create(name=Role.STAFF)
+        self.admin_role, _ = Role.objects.get_or_create(name=Role.ADMIN)
+        self.user = User.objects.create_user(
+            username='wallet_user',
+            email='wallet-user@test.com',
+            password='Password123!',
+        )
+        UserRole.objects.update_or_create(user=self.user, defaults={'role': self.customer_role})
+        self.wallet = Wallet.objects.get(user=self.user)
+
+    def login(self):
+        self.client.force_login(self.user)
+
+    def test_logged_in_user_can_access_wallet_page(self):
+        self.login()
+
+        response = self.client.get(reverse('accounts:wallet'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/wallet.html')
+        self.assertContains(response, 'Số dư ví hiện tại')
+        self.assertContains(response, '0 ₫')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(reverse('accounts:wallet'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('accounts:login'), response['Location'])
+
+    def test_wallet_page_creates_missing_wallet_for_existing_user(self):
+        Wallet.objects.filter(user=self.user).delete()
+        self.login()
+
+        response = self.client.get(reverse('accounts:wallet'))
+
+        self.assertEqual(response.status_code, 200)
+        wallet = Wallet.objects.get(user=self.user)
+        self.assertEqual(wallet.balance, Decimal('0.00'))
+
+    def test_top_up_increases_balance(self):
+        self.login()
+
+        response = self.client.post(reverse('accounts:wallet_top_up'), {'amount': '100000'})
+
+        self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal('100000.00'))
+
+    def test_top_up_creates_credit_transaction(self):
+        self.login()
+
+        self.client.post(reverse('accounts:wallet_top_up'), {'amount': '100000'})
+
+        wallet_transaction = WalletTransaction.objects.get(wallet=self.wallet)
+        self.assertEqual(wallet_transaction.transaction_type, WalletTransaction.CREDIT)
+        self.assertEqual(wallet_transaction.reference_type, WalletTransaction.TOPUP)
+        self.assertEqual(wallet_transaction.status, 'COMPLETED')
+        self.assertEqual(wallet_transaction.final_amount, Decimal('100000.00'))
+        self.assertEqual(wallet_transaction.balance_after, Decimal('100000.00'))
+
+    def test_withdraw_decreases_balance_when_sufficient(self):
+        self.wallet.balance = Decimal('100000.00')
+        self.wallet.save(update_fields=['balance'])
+        self.login()
+
+        response = self.client.post(reverse('accounts:wallet_withdraw'), {'amount': '50000'})
+
+        self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal('50000.00'))
+
+    def test_withdraw_creates_debit_transaction(self):
+        self.wallet.balance = Decimal('100000.00')
+        self.wallet.save(update_fields=['balance'])
+        self.login()
+
+        self.client.post(reverse('accounts:wallet_withdraw'), {'amount': '50000'})
+
+        wallet_transaction = WalletTransaction.objects.get(wallet=self.wallet)
+        self.assertEqual(wallet_transaction.transaction_type, WalletTransaction.DEBIT)
+        self.assertEqual(wallet_transaction.reference_type, WalletTransaction.WITHDRAW)
+        self.assertEqual(wallet_transaction.status, 'COMPLETED')
+        self.assertEqual(wallet_transaction.final_amount, Decimal('50000.00'))
+        self.assertEqual(wallet_transaction.balance_after, Decimal('50000.00'))
+
+    def test_withdraw_more_than_balance_is_rejected(self):
+        self.wallet.balance = Decimal('50000.00')
+        self.wallet.save(update_fields=['balance'])
+        self.login()
+
+        response = self.client.post(reverse('accounts:wallet_withdraw'), {'amount': '60000'})
+
+        self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal('50000.00'))
+        self.assertFalse(WalletTransaction.objects.filter(wallet=self.wallet, status='COMPLETED').exists())
+
+    def test_top_up_round_amount_50000_succeeds(self):
+        self.login()
+
+        response = self.client.post(reverse('accounts:wallet_top_up'), {'amount': '50000'})
+
+        self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal('50000.00'))
+        wallet_transaction = WalletTransaction.objects.get(wallet=self.wallet)
+        self.assertEqual(wallet_transaction.transaction_type, WalletTransaction.CREDIT)
+        self.assertEqual(wallet_transaction.status, 'COMPLETED')
+
+    def test_withdraw_round_amount_50000_succeeds(self):
+        self.wallet.balance = Decimal('50000.00')
+        self.wallet.save(update_fields=['balance'])
+        self.login()
+
+        response = self.client.post(reverse('accounts:wallet_withdraw'), {'amount': '50000'})
+
+        self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal('0.00'))
+        wallet_transaction = WalletTransaction.objects.get(wallet=self.wallet)
+        self.assertEqual(wallet_transaction.transaction_type, WalletTransaction.DEBIT)
+        self.assertEqual(wallet_transaction.status, 'COMPLETED')
+
+    def test_non_step_amounts_are_rejected(self):
+        self.login()
+
+        for value in ['49001', '50001', '999', '500']:
+            with self.subTest(value=value):
+                before_count = WalletTransaction.objects.filter(wallet=self.wallet).count()
+                response = self.client.post(reverse('accounts:wallet_top_up'), {'amount': value})
+
+                self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+                self.wallet.refresh_from_db()
+                self.assertEqual(self.wallet.balance, Decimal('0.00'))
+                self.assertEqual(WalletTransaction.objects.filter(wallet=self.wallet).count(), before_count)
+
+    def test_invalid_amounts_are_rejected(self):
+        self.login()
+        invalid_values = ['-1000', '0', 'abc', '', 'NaN']
+
+        for value in invalid_values:
+            with self.subTest(value=value):
+                before_count = WalletTransaction.objects.filter(wallet=self.wallet).count()
+                response = self.client.post(reverse('accounts:wallet_top_up'), {'amount': value})
+
+                self.assertRedirects(response, reverse('accounts:wallet'), fetch_redirect_response=False)
+                self.wallet.refresh_from_db()
+                self.assertEqual(self.wallet.balance, Decimal('0.00'))
+                self.assertEqual(WalletTransaction.objects.filter(wallet=self.wallet).count(), before_count)
+
+    def test_wallet_updates_use_atomic_and_select_for_update(self):
+        with (
+            patch('apps.accounts.services.transaction.atomic', wraps=django_transaction.atomic) as atomic_mock,
+            patch.object(
+                wallet_services.Wallet.objects,
+                'select_for_update',
+                wraps=wallet_services.Wallet.objects.select_for_update,
+            ) as lock_mock,
+        ):
+            wallet_services.top_up_wallet(self.user, '2000')
+            wallet_services.withdraw_wallet(self.user, '1000')
+
+        self.assertGreaterEqual(atomic_mock.call_count, 2)
+        self.assertGreaterEqual(lock_mock.call_count, 2)
+
+    def test_wallet_history_is_newest_first(self):
+        older = wallet_services.top_up_wallet(self.user, '100000').transaction
+        newer = wallet_services.withdraw_wallet(self.user, '50000').transaction
+        WalletTransaction.objects.filter(pk=older.pk).update(
+            created_at=timezone.now() - timedelta(minutes=10),
+        )
+        WalletTransaction.objects.filter(pk=newer.pk).update(
+            created_at=timezone.now(),
+        )
+        self.login()
+
+        response = self.client.get(reverse('accounts:wallet'))
+
+        transactions = list(response.context['transactions'])
+        self.assertEqual(transactions[0].pk, newer.pk)
+        self.assertEqual(transactions[1].pk, older.pk)
+
+    def test_wallet_template_renders_without_syntax_error(self):
+        self.login()
+
+        response = self.client.get(reverse('accounts:wallet'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Lịch sử giao dịch')
+        self.assertContains(response, 'Nạp tiền')
+        self.assertContains(response, 'Rút tiền')
+
+    def test_wallet_nav_is_visible_for_main_roles(self):
+        role_users = []
+        for role in [self.customer_role, self.owner_role, self.staff_role, self.admin_role]:
+            user = User.objects.create_user(
+                username=f'wallet_nav_{role.name.lower()}',
+                email=f'wallet-nav-{role.name.lower()}@test.com',
+                password='Password123!',
+            )
+            UserRole.objects.update_or_create(user=user, defaults={'role': role})
+            role_users.append(user)
+
+        for user in role_users:
+            with self.subTest(role=user.user_roles.first().role.name):
+                self.client.force_login(user)
+                response = self.client.get(reverse('accounts:dashboard'))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'id="nav-wallet"')
+                self.assertContains(response, '<span>Ví tiền</span>', html=True)
 
 
 class OwnerRegistrationAdminRequestTests(TestCase):

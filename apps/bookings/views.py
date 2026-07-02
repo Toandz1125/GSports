@@ -28,6 +28,12 @@ from .permissions import (
     get_booking_queryset_for_user,
     get_owner_profile,
 )
+from .promotions import (
+    apply_promotion_to_booking,
+    get_booking_discount,
+    get_booking_subtotal,
+    remove_promotion_from_booking,
+)
 from .services import (
     cancel_expired_booking_if_needed,
     cancel_expired_pending_bookings,
@@ -54,6 +60,7 @@ def _wants_json(request):
 
 
 def _booking_detail_partial_context(booking, back_url=None):
+    applied_promotion = booking.promotions_applied.select_related('promotion').first()
     return {
         'booking': booking,
         'can_edit_booking_services': booking.can_modify_services(),
@@ -62,6 +69,10 @@ def _booking_detail_partial_context(booking, back_url=None):
         'cancel_block_message': booking.get_cancel_block_message(),
         'can_pay_booking': booking.can_pay(),
         'back_url': back_url or reverse('bookings:booking_list'),
+        'booking_subtotal': get_booking_subtotal(booking),
+        'booking_discount_amount': get_booking_discount(booking),
+        'applied_booking_promotion': applied_promotion,
+        'can_apply_promotion': booking.status == Booking.PENDING and booking.can_pay(),
     }
 
 
@@ -362,6 +373,15 @@ class BookingDetailView(LoginRequiredMixin, DetailView):
         context['cancel_block_message'] = self.object.get_cancel_block_message()
         context['can_pay_booking'] = self.object.can_pay()
         context['back_url'] = reverse('bookings:booking_list')
+
+        # Mã giảm giá
+        applied_promotion = self.object.promotions_applied.select_related('promotion').first()
+        context['booking_subtotal'] = get_booking_subtotal(self.object)
+        context['booking_discount_amount'] = get_booking_discount(self.object)
+        context['applied_booking_promotion'] = applied_promotion
+        context['can_apply_promotion'] = (
+            self.object.status == Booking.PENDING and self.object.can_pay()
+        )
 
         # Thống kê & Kiểm tra đánh giá
         from apps.reviews.models import Review
@@ -770,6 +790,74 @@ class CancelBookingView(LoginRequiredMixin, View):
 
 
 # ---------------------------------------------------------------------------
+# Mã giảm giá trên booking detail (customer own booking only)
+# ---------------------------------------------------------------------------
+
+def _promotion_owned_booking_or_404(request, pk):
+    """Chỉ customer sở hữu booking mới thao tác được; người khác nhận 404."""
+    return get_object_or_404(
+        Booking.objects.select_related('booking_package', 'booking_package__user')
+        .prefetch_related('slots', 'services_ordered'),
+        pk=pk,
+        booking_package__user=request.user,
+    )
+
+
+def _promotion_json_payload(request, booking, message):
+    return {
+        'ok': True,
+        'message': message,
+        'html': _render_booking_detail_partial(request, booking),
+        'total_amount': str(booking.total_amount),
+        'discount_amount': str(get_booking_discount(booking)),
+    }
+
+
+class ApplyBookingPromotionView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        booking = _promotion_owned_booking_or_404(request, kwargs['pk'])
+        # Auto-cancel expired holds so an expired booking cannot receive a code.
+        if cancel_expired_booking_if_needed(booking):
+            booking.refresh_from_db()
+        code = (request.POST.get('promotion_code') or '').strip()
+        try:
+            apply_promotion_to_booking(booking, code, user=request.user)
+        except DjangoValidationError as exc:
+            message = _validation_error_messages(exc)[0]
+            if _is_ajax(request):
+                return JsonResponse({'ok': False, 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('bookings:booking_detail', pk=booking.pk)
+
+        message = 'Đã áp dụng mã giảm giá.'
+        if _is_ajax(request):
+            return JsonResponse(_promotion_json_payload(request, booking, message))
+        messages.success(request, message)
+        return redirect('bookings:booking_detail', pk=booking.pk)
+
+
+class RemoveBookingPromotionView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        booking = _promotion_owned_booking_or_404(request, kwargs['pk'])
+        if cancel_expired_booking_if_needed(booking):
+            booking.refresh_from_db()
+        try:
+            remove_promotion_from_booking(booking)
+        except DjangoValidationError as exc:
+            message = _validation_error_messages(exc)[0]
+            if _is_ajax(request):
+                return JsonResponse({'ok': False, 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('bookings:booking_detail', pk=booking.pk)
+
+        message = 'Đã gỡ mã giảm giá.'
+        if _is_ajax(request):
+            return JsonResponse(_promotion_json_payload(request, booking, message))
+        messages.success(request, message)
+        return redirect('bookings:booking_detail', pk=booking.pk)
+
+
+# ---------------------------------------------------------------------------
 # Role-based management dashboards (non-/admin)
 # ---------------------------------------------------------------------------
 
@@ -1036,6 +1124,13 @@ class OwnerBookingDetailView(OwnerBookingRequiredMixin, DetailView):
         context['cancel_block_message'] = self.object.get_cancel_block_message()
         context['can_pay_booking'] = False
         context['back_url'] = reverse('bookings:owner_booking_list')
+
+        # Owner chỉ xem thông tin mã đã dùng, không cho áp dụng / gỡ mã.
+        applied_promotion = self.object.promotions_applied.select_related('promotion').first()
+        context['booking_subtotal'] = get_booking_subtotal(self.object)
+        context['booking_discount_amount'] = get_booking_discount(self.object)
+        context['applied_booking_promotion'] = applied_promotion
+        context['can_apply_promotion'] = False
         return context
 
 

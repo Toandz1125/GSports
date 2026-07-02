@@ -47,6 +47,32 @@ class ServiceItemForm(forms.ModelForm):
         return venue
 
 
+class FieldServiceItemForm(ServiceItemForm):
+    """Create a ServiceItem scoped to a specific field's venue.
+
+    Used by the field-management screen (``venues:field_service_create``). The
+    venue is resolved from ``field.venue`` on the server side, so it is never a
+    user-editable field here — this prevents attaching a service to another
+    owner's venue via crafted input.
+    """
+
+    class Meta(ServiceItemForm.Meta):
+        fields = ['name', 'category', 'image', 'price', 'stock']
+
+    def __init__(self, *args, **kwargs):
+        self.venue = kwargs.pop('venue', None)
+        # No owner_profile / venue field here; the venue is fixed to self.venue.
+        super().__init__(*args, **kwargs)
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if self.venue is not None:
+            instance.venue = self.venue
+        if commit:
+            instance.save()
+        return instance
+
+
 class BookingServiceForm(forms.ModelForm):
     class Meta:
         model = BookingService

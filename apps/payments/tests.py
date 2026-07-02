@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.accounts.models import OwnerProfile, Role, UserRole, Wallet, WalletTransaction
 from apps.bookings.models import Booking, BookingPackage, BookingSlot
-from apps.payments.models import Invoice, Payment, Promotion
+from apps.payments.models import Invoice, Payment, Promotion, PromotionVenue
 from apps.venues.models import Field, FieldType, Sport, Venue
 
 
@@ -145,6 +145,7 @@ class BookingCheckoutWalletPaymentTests(TestCase):
         self.assertIn(Payment._meta.db_table, table_names)
         self.assertIn(Invoice._meta.db_table, table_names)
         self.assertIn(Promotion._meta.db_table, table_names)
+        self.assertIn(PromotionVenue._meta.db_table, table_names)
         self.assertEqual(Payment._meta.db_table, 'payment')
         self.assertEqual(Invoice._meta.db_table, 'invoice')
         self.assertEqual(Promotion._meta.db_table, 'promotion')
@@ -609,3 +610,300 @@ class BookingInvoiceViewTests(TestCase):
 
         self.assertFalse(Payment.objects.filter(booking=booking).exists())
         self.assertFalse(Invoice.objects.exists())
+
+
+class OwnerPromotionManagementTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner_user = User.objects.create_user(
+            username='promo-owner-ui',
+            email='promo-owner-ui@example.com',
+            password='password',
+        )
+        self.other_owner_user = User.objects.create_user(
+            username='promo-other-owner-ui',
+            email='promo-other-owner-ui@example.com',
+            password='password',
+        )
+        self.customer = User.objects.create_user(
+            username='promo-customer-ui',
+            email='promo-customer-ui@example.com',
+            password='password',
+        )
+        self.admin_user = User.objects.create_user(
+            username='promo-admin-ui',
+            email='promo-admin-ui@example.com',
+            password='password',
+        )
+
+        self.owner_profile = OwnerProfile.objects.create(
+            user=self.owner_user,
+            business_name='Promo UI Owner',
+        )
+        self.other_owner_profile = OwnerProfile.objects.create(
+            user=self.other_owner_user,
+            business_name='Other Promo UI Owner',
+        )
+
+        owner_role, _ = Role.objects.get_or_create(name=Role.OWNER)
+        admin_role, _ = Role.objects.get_or_create(name=Role.ADMIN)
+        UserRole.objects.update_or_create(user=self.owner_user, defaults={'role': owner_role})
+        UserRole.objects.update_or_create(user=self.other_owner_user, defaults={'role': owner_role})
+        UserRole.objects.update_or_create(user=self.admin_user, defaults={'role': admin_role})
+
+        self.sport = Sport.objects.create(name='Promotion UI Sport', slug='promotion-ui-sport')
+        self.field_type = FieldType.objects.create(
+            sport=self.sport,
+            name='Promotion UI Court',
+            slug='promotion-ui-court',
+            player_count=2,
+        )
+        self.venue = Venue.objects.create(
+            owner=self.owner_profile,
+            name='Promotion UI Venue 1',
+            address='1 Promotion Street',
+            status='ACTIVE',
+        )
+        self.second_venue = Venue.objects.create(
+            owner=self.owner_profile,
+            name='Promotion UI Venue 2',
+            address='2 Promotion Street',
+            status='ACTIVE',
+        )
+        self.other_owner_venue = Venue.objects.create(
+            owner=self.other_owner_profile,
+            name='Other Owner Promotion Venue',
+            address='9 Promotion Street',
+            status='ACTIVE',
+        )
+
+    def _url(self, name, promotion=None):
+        kwargs = {'pk': promotion.pk} if promotion else {}
+        return reverse(f'payments:{name}', kwargs=kwargs)
+
+    def _form_data(self, **overrides):
+        today = timezone.localdate()
+        data = {
+            'code': 'owner10',
+            'discount_type': Promotion.DiscountType.PERCENTAGE,
+            'discount_value': '10',
+            'max_discount_amount': '50000',
+            'min_order_value': '0',
+            'start_date': today.isoformat(),
+            'end_date': (today + timedelta(days=30)).isoformat(),
+            'quantity': '10',
+            'is_active': 'on',
+            'venues': [str(self.venue.pk)],
+        }
+        data.update(overrides)
+        return data
+
+    def _make_promotion(self, *, owner_profile=None, venues=None, code='OWNER10',
+                        used_quantity=0, quantity=10, is_active=True):
+        owner_profile = owner_profile or self.owner_profile
+        venues = venues or [self.venue]
+        today = timezone.localdate()
+        promotion = Promotion.objects.create(
+            code=code,
+            discount_type=Promotion.DiscountType.PERCENTAGE,
+            discount_value=Decimal('10'),
+            max_discount_amount=Decimal('50000'),
+            min_order_value=Decimal('0'),
+            start_date=today,
+            end_date=today + timedelta(days=30),
+            quantity=quantity,
+            used_quantity=used_quantity,
+            is_active=is_active,
+        )
+        for venue in venues:
+            self.assertEqual(venue.owner, owner_profile)
+            PromotionVenue.objects.create(promotion=promotion, venue=venue)
+        return promotion
+
+    def test_owner_can_open_promotion_list(self):
+        self._make_promotion()
+        self.client.force_login(self.owner_user)
+
+        response = self.client.get(self._url('owner_promotion_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Quản lý mã giảm giá')
+        self.assertContains(response, 'OWNER10')
+
+    def test_non_owner_is_blocked(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self._url('owner_promotion_list'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_is_blocked_from_owner_promotion_ui(self):
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(self._url('owner_promotion_list'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_owner_creates_promotion_for_one_venue(self):
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(code='save10', venues=[str(self.venue.pk)]),
+        )
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        promotion = Promotion.objects.get(code='SAVE10')
+        self.assertIsNone(promotion.venue_id)
+        self.assertEqual(
+            list(promotion.promotion_venues.values_list('venue_id', flat=True)),
+            [self.venue.pk],
+        )
+
+    def test_owner_creates_promotion_for_multiple_venues(self):
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(
+                code='multi20',
+                venues=[str(self.venue.pk), str(self.second_venue.pk)],
+            ),
+        )
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        promotion = Promotion.objects.get(code='MULTI20')
+        self.assertEqual(
+            set(promotion.promotion_venues.values_list('venue_id', flat=True)),
+            {self.venue.pk, self.second_venue.pk},
+        )
+
+    def test_owner_cannot_create_promotion_for_other_owner_venue(self):
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(code='foreign', venues=[str(self.other_owner_venue.pk)]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Promotion.objects.filter(code='FOREIGN').exists())
+
+    def test_owner_cannot_create_promotion_without_venue(self):
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(code='novenu', venues=[]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Promotion.objects.filter(code='NOVENU').exists())
+        self.assertContains(response, 'Vui lòng chọn ít nhất một cơ sở')
+
+    def test_code_is_normalized_uppercase(self):
+        self.client.force_login(self.owner_user)
+
+        self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(code=' lower15 '),
+        )
+
+        self.assertTrue(Promotion.objects.filter(code='LOWER15').exists())
+
+    def test_duplicate_code_case_insensitive_is_rejected(self):
+        self._make_promotion(code='DUPLICATE')
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_create'),
+            self._form_data(code='duplicate'),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mã giảm giá đã tồn tại')
+        self.assertEqual(Promotion.objects.filter(code__iexact='duplicate').count(), 1)
+
+    def test_toggle_active(self):
+        promotion = self._make_promotion(is_active=True)
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(self._url('owner_promotion_toggle', promotion))
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        promotion.refresh_from_db()
+        self.assertFalse(promotion.is_active)
+
+    def test_owner_cannot_update_foreign_promotion(self):
+        promotion = self._make_promotion(
+            owner_profile=self.other_owner_profile,
+            venues=[self.other_owner_venue],
+            code='FOREIGNPROMO',
+        )
+        self.client.force_login(self.owner_user)
+
+        response = self.client.get(self._url('owner_promotion_update', promotion))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_updates_promotion_venues(self):
+        promotion = self._make_promotion(code='VENUESET', venues=[self.venue])
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_update', promotion),
+            self._form_data(
+                code='VENUESET',
+                venues=[str(self.venue.pk), str(self.second_venue.pk)],
+            ),
+        )
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        self.assertEqual(
+            set(promotion.promotion_venues.values_list('venue_id', flat=True)),
+            {self.venue.pk, self.second_venue.pk},
+        )
+
+    def test_quantity_cannot_be_less_than_used_quantity(self):
+        promotion = self._make_promotion(code='USEDQTY', used_quantity=3, quantity=5)
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(
+            self._url('owner_promotion_update', promotion),
+            self._form_data(code='USEDQTY', quantity='2'),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Số lượng không được nhỏ hơn số lượt đã dùng')
+        promotion.refresh_from_db()
+        self.assertEqual(promotion.quantity, 5)
+
+    def test_used_promotion_delete_only_deactivates(self):
+        promotion = self._make_promotion(code='USEDDELETE', used_quantity=1, quantity=5)
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(self._url('owner_promotion_delete', promotion))
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        promotion.refresh_from_db()
+        self.assertFalse(promotion.is_active)
+        self.assertTrue(Promotion.objects.filter(pk=promotion.pk).exists())
+
+    def test_unused_promotion_delete_removes_record(self):
+        promotion = self._make_promotion(code='UNUSEDDELETE')
+        self.client.force_login(self.owner_user)
+
+        response = self.client.post(self._url('owner_promotion_delete', promotion))
+
+        self.assertRedirects(response, self._url('owner_promotion_list'))
+        self.assertFalse(Promotion.objects.filter(pk=promotion.pk).exists())
+
+    def test_list_and_form_templates_render(self):
+        self.client.force_login(self.owner_user)
+
+        list_response = self.client.get(self._url('owner_promotion_list'))
+        form_response = self.client.get(self._url('owner_promotion_create'))
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(form_response.status_code, 200)
+        self.assertContains(form_response, 'Tạo mã giảm giá')

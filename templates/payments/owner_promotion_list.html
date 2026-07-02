@@ -1,0 +1,261 @@
+{% extends 'accounts/dashboard.html' %}
+{% load static %}
+
+{% block title %}Quản lý mã giảm giá — GSports{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+    .owner-promo-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+        flex-wrap: wrap;
+    }
+
+    .owner-promo-header h1 {
+        color: var(--text-main);
+        font-size: 1.75rem;
+        font-weight: 800;
+        margin: 0;
+    }
+
+    .owner-promo-header p {
+        color: var(--text-muted);
+        margin: 0.35rem 0 0;
+        font-size: 0.9rem;
+    }
+
+    .owner-promo-filter {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .owner-promo-filter__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 0.85rem;
+        align-items: end;
+    }
+
+    .owner-promo-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    .owner-promo-field label {
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+
+    .owner-promo-field input,
+    .owner-promo-field select {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-main);
+        color: var(--text-main);
+        padding: 0.65rem 0.8rem;
+        font-size: 0.875rem;
+    }
+
+    .owner-promo-panel {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+    }
+
+    .owner-promo-table-wrap {
+        overflow-x: auto;
+    }
+
+    .owner-promo-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.875rem;
+    }
+
+    .owner-promo-table th {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .owner-promo-table td {
+        padding: 1rem;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--text-main);
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .owner-promo-table tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .owner-promo-code {
+        color: var(--text-main);
+        letter-spacing: 0.02em;
+    }
+
+    .owner-promo-badges,
+    .owner-promo-actions {
+        display: flex;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .owner-promo-badge {
+        display: inline-flex;
+        align-items: center;
+        border-radius: var(--radius-full);
+        padding: 0.18rem 0.55rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: rgba(59, 130, 246, 0.12);
+        color: #60a5fa;
+        white-space: nowrap;
+    }
+
+    .owner-promo-badge--muted {
+        background: var(--bg-main);
+        color: var(--text-muted);
+        border: 1px solid var(--border-color);
+    }
+
+    .owner-promo-status {
+        display: inline-flex;
+        border-radius: var(--radius-full);
+        padding: 0.18rem 0.6rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .owner-promo-status--on {
+        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+    }
+
+    .owner-promo-status--off {
+        background: rgba(239, 68, 68, 0.12);
+        color: #ef4444;
+    }
+
+    .owner-promo-actions form {
+        margin: 0;
+    }
+
+    .btn--secondary {
+        background: var(--bg-main);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+    }
+
+    .btn--danger-outline {
+        background: transparent;
+        border: 1px solid var(--error-500);
+        color: var(--error-500);
+    }
+
+    .btn--sm {
+        padding: 0.4rem 0.7rem;
+        font-size: 0.78rem;
+    }
+
+    .owner-promo-empty {
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: var(--text-muted);
+    }
+
+    .owner-promo-empty h2 {
+        color: var(--text-main);
+        margin: 0 0 0.4rem;
+        font-size: 1.15rem;
+    }
+
+    .owner-promo-empty p {
+        margin: 0 0 1.2rem;
+    }
+
+    @media (max-width: 768px) {
+        .owner-promo-header .btn,
+        .owner-promo-filter .btn {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="owner-promo-header">
+    <div>
+        <h1>Quản lý mã giảm giá</h1>
+        <p>Quản lý mã áp dụng cho các cơ sở thuộc quyền sở hữu của bạn.</p>
+    </div>
+    <a href="{% url 'payments:owner_promotion_create' %}" class="btn btn--primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px;height:16px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Tạo mã giảm giá</span>
+    </a>
+</div>
+
+<form method="get" class="owner-promo-filter">
+    <div class="owner-promo-filter__grid">
+        <div class="owner-promo-field">
+            <label for="promo-q">Từ khóa</label>
+            <input id="promo-q" type="search" name="q" value="{{ applied_filters.q|default:'' }}" placeholder="Nhập mã">
+        </div>
+        <div class="owner-promo-field">
+            <label for="promo-active">Trạng thái</label>
+            <select id="promo-active" name="active">
+                <option value="">Tất cả</option>
+                <option value="1" {% if applied_filters.active == '1' %}selected{% endif %}>Đang bật</option>
+                <option value="0" {% if applied_filters.active == '0' %}selected{% endif %}>Đang tắt</option>
+            </select>
+        </div>
+        <div class="owner-promo-field">
+            <label for="promo-venue">Cơ sở</label>
+            <select id="promo-venue" name="venue">
+                <option value="">Tất cả cơ sở</option>
+                {% for venue in venues %}
+                <option value="{{ venue.pk }}" {% if applied_filters.venue == venue.pk %}selected{% endif %}>{{ venue.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="owner-promo-field">
+            <label for="promo-validity">Hiệu lực</label>
+            <select id="promo-validity" name="validity">
+                <option value="">Tất cả</option>
+                <option value="current" {% if applied_filters.validity == 'current' %}selected{% endif %}>Còn hạn</option>
+                <option value="expired" {% if applied_filters.validity == 'expired' %}selected{% endif %}>Hết hạn</option>
+                <option value="future" {% if applied_filters.validity == 'future' %}selected{% endif %}>Chưa bắt đầu</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn--secondary">Lọc</button>
+    </div>
+</form>
+
+<div class="owner-promo-panel">
+    {% include 'payments/partials/_owner_promotion_table.html' %}
+</div>
+{% endblock %}

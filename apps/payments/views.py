@@ -4,18 +4,24 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Prefetch, Q
 from django.http import Http404, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.decorators.http import require_http_methods
+from django.views.generic import ListView
 
 from apps.accounts.models import UserRole, Wallet, WalletTransaction
 from apps.bookings.models import Booking
 from apps.bookings.permissions import get_owner_profile
 from apps.bookings.services import cancel_expired_booking_if_needed
-from .models import Payment, Promotion
+from apps.venues.models import Venue
+from .forms import OwnerPromotionForm
+from .models import Payment, Promotion, PromotionVenue
 from .services import (
     InsufficientWalletBalance,
     PaymentServiceError,
@@ -30,6 +36,14 @@ from .services import (
 COMPLETED_PAYMENT_STATUSES = ('COMPLETED', 'PAID', 'SUCCESS')
 
 
+def _is_ajax(request):
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+
+def _wants_json(request):
+    return _is_ajax(request) or request.headers.get('Accept') == 'application/json'
+
+
 def _error_message(exc):
     if hasattr(exc, 'messages') and exc.messages:
         return exc.messages[0]
@@ -39,6 +53,267 @@ def _error_message(exc):
 def _get_wallet(user):
     wallet, _ = Wallet.objects.get_or_create(user=user)
     return wallet
+
+
+def _to_int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _owner_visible_venues(owner_profile):
+    if not owner_profile:
+        return Venue.objects.none()
+    return Venue.objects.filter(
+        owner=owner_profile,
+        is_deleted=False,
+    ).order_by('name')
+
+
+def _owner_promotion_queryset(owner_profile):
+    if not owner_profile:
+        return Promotion.objects.none()
+    return (
+        Promotion.objects.filter(
+            Q(promotion_venues__venue__owner=owner_profile)
+            | Q(promotion_venues__isnull=True, venue__owner=owner_profile)
+        )
+        .select_related('venue')
+        .distinct()
+    )
+
+
+def _sync_promotion_venues(promotion, venues):
+    selected_ids = {venue.pk for venue in venues}
+    PromotionVenue.objects.filter(promotion=promotion).exclude(
+        venue_id__in=selected_ids,
+    ).delete()
+    existing_ids = set(
+        PromotionVenue.objects.filter(promotion=promotion).values_list('venue_id', flat=True)
+    )
+    PromotionVenue.objects.bulk_create(
+        [
+            PromotionVenue(promotion=promotion, venue_id=venue_id)
+            for venue_id in selected_ids - existing_ids
+        ]
+    )
+
+
+def _promotion_venue_prefetch():
+    return Prefetch(
+        'promotion_venues',
+        queryset=PromotionVenue.objects.select_related('venue').order_by('venue__name'),
+    )
+
+
+class OwnerPromotionRequiredMixin(LoginRequiredMixin):
+    """Owner promotion UI is for real OwnerProfile accounts only, not admins."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            owner_profile = getattr(request.user, 'owner_profile', None)
+            if (
+                owner_profile is None
+                or request.user.is_superuser
+                or getattr(request.user, 'is_admin', False)
+            ):
+                raise PermissionDenied('Bạn không có quyền quản lý mã giảm giá của chủ sân.')
+            self.owner_profile = owner_profile
+        return super().dispatch(request, *args, **kwargs)
+
+
+class OwnerPromotionListView(OwnerPromotionRequiredMixin, ListView):
+    template_name = 'payments/owner_promotion_list.html'
+    context_object_name = 'promotions'
+    paginate_by = 50
+
+    def get_queryset(self):
+        queryset = _owner_promotion_queryset(self.owner_profile)
+        params = self.request.GET
+        self.applied_filters = {}
+
+        keyword = (params.get('q') or '').strip()
+        if keyword:
+            queryset = queryset.filter(code__icontains=keyword)
+            self.applied_filters['q'] = keyword
+
+        active = (params.get('active') or '').strip()
+        if active == '1':
+            queryset = queryset.filter(is_active=True)
+            self.applied_filters['active'] = active
+        elif active == '0':
+            queryset = queryset.filter(is_active=False)
+            self.applied_filters['active'] = active
+
+        venue_id = _to_int_or_none(params.get('venue'))
+        if venue_id is not None:
+            if not _owner_visible_venues(self.owner_profile).filter(pk=venue_id).exists():
+                raise PermissionDenied('Cơ sở không thuộc quyền quản lý của owner hiện tại.')
+            queryset = queryset.filter(
+                Q(promotion_venues__venue_id=venue_id)
+                | Q(promotion_venues__isnull=True, venue_id=venue_id)
+            )
+            self.applied_filters['venue'] = venue_id
+
+        today = timezone.localdate()
+        validity = (params.get('validity') or '').strip()
+        if validity == 'current':
+            queryset = queryset.filter(start_date__lte=today, end_date__gte=today)
+            self.applied_filters['validity'] = validity
+        elif validity == 'expired':
+            queryset = queryset.filter(end_date__lt=today)
+            self.applied_filters['validity'] = validity
+        elif validity == 'future':
+            queryset = queryset.filter(start_date__gt=today)
+            self.applied_filters['validity'] = validity
+
+        return (
+            queryset
+            .prefetch_related(_promotion_venue_prefetch())
+            .order_by('-start_date', '-pk')
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['venues'] = _owner_visible_venues(self.owner_profile)
+        context['applied_filters'] = getattr(self, 'applied_filters', {})
+        context['today'] = timezone.localdate()
+        return context
+
+
+class OwnerPromotionCreateView(OwnerPromotionRequiredMixin, View):
+    template_name = 'payments/owner_promotion_form.html'
+    success_url = reverse_lazy('payments:owner_promotion_list')
+
+    def get(self, request, *args, **kwargs):
+        form = OwnerPromotionForm(owner_profile=self.owner_profile)
+        return render(request, self.template_name, self._context(form))
+
+    def post(self, request, *args, **kwargs):
+        form = OwnerPromotionForm(request.POST, owner_profile=self.owner_profile)
+        if not form.is_valid():
+            return render(request, self.template_name, self._context(form))
+
+        with transaction.atomic():
+            promotion = form.save(commit=False)
+            promotion.venue = None
+            promotion.save()
+            _sync_promotion_venues(promotion, form.cleaned_data['venues'])
+
+        messages.success(request, 'Đã tạo mã giảm giá.')
+        return redirect(self.success_url)
+
+    def _context(self, form):
+        return {
+            'form': form,
+            'page_title': 'Tạo mã giảm giá',
+            'submit_label': 'Lưu mã',
+            'back_url': self.success_url,
+        }
+
+
+class OwnerPromotionUpdateView(OwnerPromotionRequiredMixin, View):
+    template_name = 'payments/owner_promotion_form.html'
+    success_url = reverse_lazy('payments:owner_promotion_list')
+
+    def _get_object(self):
+        return get_object_or_404(
+            _owner_promotion_queryset(self.owner_profile).prefetch_related(
+                _promotion_venue_prefetch(),
+            ),
+            pk=self.kwargs['pk'],
+        )
+
+    def get(self, request, *args, **kwargs):
+        promotion = self._get_object()
+        form = OwnerPromotionForm(
+            owner_profile=self.owner_profile,
+            instance=promotion,
+        )
+        return render(request, self.template_name, self._context(form, promotion))
+
+    def post(self, request, *args, **kwargs):
+        promotion = self._get_object()
+        form = OwnerPromotionForm(
+            request.POST,
+            owner_profile=self.owner_profile,
+            instance=promotion,
+        )
+        if not form.is_valid():
+            return render(request, self.template_name, self._context(form, promotion))
+
+        with transaction.atomic():
+            promotion = form.save()
+            _sync_promotion_venues(promotion, form.cleaned_data['venues'])
+
+        messages.success(request, 'Đã cập nhật mã giảm giá.')
+        return redirect(self.success_url)
+
+    def _context(self, form, promotion):
+        return {
+            'form': form,
+            'promotion': promotion,
+            'page_title': f'Sửa mã {promotion.code}',
+            'submit_label': 'Lưu mã',
+            'back_url': self.success_url,
+            'is_used': promotion.used_quantity > 0,
+        }
+
+
+class OwnerPromotionToggleView(OwnerPromotionRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        promotion = get_object_or_404(
+            _owner_promotion_queryset(self.owner_profile),
+            pk=kwargs['pk'],
+        )
+        promotion.is_active = not promotion.is_active
+        promotion.save(update_fields=['is_active'])
+
+        status_text = 'bật' if promotion.is_active else 'tắt'
+        if _wants_json(request):
+            return JsonResponse({
+                'ok': True,
+                'is_active': promotion.is_active,
+                'message': f'Đã {status_text} mã {promotion.code}.',
+            })
+        messages.success(request, f'Đã {status_text} mã {promotion.code}.')
+        return redirect('payments:owner_promotion_list')
+
+
+class OwnerPromotionDeleteView(OwnerPromotionRequiredMixin, View):
+    template_name = 'payments/owner_promotion_confirm_delete.html'
+    success_url = reverse_lazy('payments:owner_promotion_list')
+
+    def _get_object(self):
+        return get_object_or_404(
+            _owner_promotion_queryset(self.owner_profile).prefetch_related(
+                _promotion_venue_prefetch(),
+            ),
+            pk=self.kwargs['pk'],
+        )
+
+    def get(self, request, *args, **kwargs):
+        promotion = self._get_object()
+        return render(request, self.template_name, {
+            'promotion': promotion,
+            'back_url': self.success_url,
+        })
+
+    def post(self, request, *args, **kwargs):
+        promotion = self._get_object()
+        code = promotion.code
+        if promotion.used_quantity > 0:
+            promotion.is_active = False
+            promotion.save(update_fields=['is_active'])
+            messages.warning(
+                request,
+                'Mã đã có lượt sử dụng nên chỉ có thể tắt.',
+            )
+        else:
+            promotion.delete()
+            messages.success(request, f'Đã xóa mã {code}.')
+        return redirect(self.success_url)
 
 
 def _booking_checkout_context(request, booking):

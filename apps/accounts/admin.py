@@ -49,7 +49,7 @@ class WalletAdmin(admin.ModelAdmin):
 
 @admin.register(WalletTransaction)
 class WalletTransactionAdmin(admin.ModelAdmin):
-    list_display = ('id', 'wallet', 'transaction_type', 'final_amount', 'reference_type', 'created_at')
+    list_display = ('id', 'wallet', 'transaction_type', 'final_amount', 'balance_after', 'reference_type', 'created_at')
     list_filter = ('transaction_type', 'reference_type')
 
 

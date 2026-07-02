@@ -80,6 +80,53 @@
         color: var(--primary-600);
         font-weight: 800;
     }
+
+    .booking-promotion {
+        margin-top: 1.25rem;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 1rem;
+        background: var(--bg-main);
+    }
+
+    .booking-promotion h3 {
+        margin: 0 0 0.75rem 0;
+        font-size: 0.95rem;
+        color: var(--text-main);
+    }
+
+    .booking-promotion__form {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+    }
+
+    .booking-promotion__input {
+        flex: 1 1 160px;
+        min-width: 0;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-surface);
+        color: var(--text-main);
+        font-size: 0.9rem;
+    }
+
+    .booking-promotion__applied {
+        display: grid;
+        gap: 0.4rem;
+        font-size: 0.9rem;
+        color: var(--text-main);
+    }
+
+    .booking-promotion__applied .booking-promotion__discount {
+        color: var(--primary-600);
+        font-weight: 700;
+    }
+
+    .booking-promotion__remove {
+        margin-top: 0.5rem;
+    }
 </style>
 
 <div class="booking-detail-grid">
@@ -124,9 +171,44 @@
                 <strong>{{ booking.service_total|floatformat:0 }}đ</strong>
             </div>
             <div class="booking-info-item">
+                <span>Tạm tính</span>
+                <strong>{{ booking_subtotal|floatformat:0 }}đ</strong>
+            </div>
+            {% if booking_discount_amount and booking_discount_amount > 0 %}
+            <div class="booking-info-item">
+                <span>Giảm giá</span>
+                <strong class="booking-promotion__discount">-{{ booking_discount_amount|floatformat:0 }}đ</strong>
+            </div>
+            {% endif %}
+            <div class="booking-info-item">
                 <span>Tổng tiền</span>
                 <strong>{{ booking.grand_total|floatformat:0 }}đ</strong>
             </div>
+        </div>
+
+        <div class="booking-promotion">
+            <h3>Mã giảm giá</h3>
+            {% if applied_booking_promotion %}
+            <div class="booking-promotion__applied">
+                <div>Đã áp dụng: <strong>{{ applied_booking_promotion.promotion.code }}</strong></div>
+                <div>Giảm giá: <strong class="booking-promotion__discount">-{{ applied_booking_promotion.discount_amount_applied|floatformat:0 }}đ</strong></div>
+                <div>Tổng tiền sau giảm: <strong>{{ booking.grand_total|floatformat:0 }}đ</strong></div>
+            </div>
+            {% if can_apply_promotion %}
+            <form method="post" action="{% url 'bookings:booking_promotion_remove' booking.pk %}" class="booking-promotion__remove">
+                {% csrf_token %}
+                <button type="submit" class="btn btn--secondary">Gỡ mã</button>
+            </form>
+            {% endif %}
+            {% elif can_apply_promotion %}
+            <form method="post" action="{% url 'bookings:booking_promotion_apply' booking.pk %}" class="booking-promotion__form">
+                {% csrf_token %}
+                <input type="text" name="promotion_code" class="booking-promotion__input" placeholder="Nhập mã giảm giá" autocomplete="off">
+                <button type="submit" class="btn btn--primary">Áp dụng</button>
+            </form>
+            {% else %}
+            <p style="color:var(--text-muted);font-size:0.875rem;margin:0;">Không thể áp dụng mã giảm giá cho booking này.</p>
+            {% endif %}
         </div>
 
         <div class="booking-detail-actions">

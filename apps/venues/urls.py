@@ -26,6 +26,7 @@ from .views import (
     FavoriteVenueToggleApiView,
     FieldManageView,
     FieldPricingUpdateView,
+    FieldServiceCreateView,
     FieldServicePriceView,
     FieldServiceToggleView,
     OwnerFieldCreateView,
@@ -197,6 +198,11 @@ urlpatterns = [
     # 3-panel field management screen (info / pricing / services).
     path('san/<int:pk>/sua/', FieldManageView.as_view(), name='field_edit'),
     path('san/<int:pk>/gia/', FieldPricingUpdateView.as_view(), name='field_pricing_update'),
+    path(
+        'san/<int:pk>/dich-vu/them/',
+        FieldServiceCreateView.as_view(),
+        name='field_service_create',
+    ),
     path(
         'san/<int:pk>/dich-vu/<int:item_id>/gia/',
         FieldServicePriceView.as_view(),
