@@ -533,14 +533,14 @@ class WalletTopupForm(forms.Form):
 
     amount = forms.DecimalField(
         label='Số tiền nạp',
-        min_value=10000,
-        max_value=50000000,
+        min_value=1000,
+        max_value=100000000,
         decimal_places=0,
-        widget=forms.NumberInput(attrs={'placeholder': 'Nhập số tiền (VNĐ)', 'step': '1000'}),
+        widget=forms.NumberInput(attrs={'placeholder': 'Nhập số tiền (VNĐ)', 'min': '1000', 'step': '1000'}),
     )
 
     def clean_amount(self):
         amount = self.cleaned_data['amount']
         if amount % 1000 != 0:
-            raise forms.ValidationError('Số tiền phải là bội số của 1.000 VNĐ.')
+            raise forms.ValidationError('Số tiền phải là bội số của 1.000 ₫.')
         return amount

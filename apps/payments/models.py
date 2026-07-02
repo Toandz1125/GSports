@@ -116,6 +116,14 @@ class Promotion(models.Model):
         PERCENTAGE = 'PERCENTAGE', 'Phần trăm'
         FIXED = 'FIXED', 'Cố định'
     
+    venue = models.ForeignKey(
+        'venues.Venue',
+        on_delete=models.CASCADE,
+        related_name='promotions',
+        null=True,
+        blank=True,
+        help_text='Cơ sở áp dụng. Bỏ trống = áp dụng toàn hệ thống.',
+    )
     code = models.CharField(max_length=50, unique=True)
     discount_type = models.CharField(max_length=20, choices=DiscountType.choices)
     discount_value = models.DecimalField(max_digits=10, decimal_places=2)
@@ -132,10 +140,66 @@ class Promotion(models.Model):
 
     class Meta:
         db_table = 'promotion'
-    
-    def is_valid(self):
+
+    @property
+    def remaining_quantity(self):
+        return max((self.quantity or 0) - (self.used_quantity or 0), 0)
+
+    def is_currently_valid(self, today=None):
         from django.utils import timezone
-        today = timezone.now().date()
-        return (self.start_date <= today <= self.end_date and 
-                self.used_quantity < self.quantity and
-                self.is_active)
+
+        today = today or timezone.localdate()
+        return (
+            self.is_active
+            and self.start_date <= today <= self.end_date
+            and self.remaining_quantity > 0
+        )
+
+    def applies_to_venue(self, venue):
+        venue_id = getattr(venue, 'pk', venue)
+        if venue_id is None:
+            return False
+
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get('promotion_venues')
+        if prefetched is not None:
+            linked_venue_ids = {link.venue_id for link in prefetched}
+            if linked_venue_ids:
+                return venue_id in linked_venue_ids
+        elif self.pk and self.promotion_venues.exists():
+            return self.promotion_venues.filter(venue_id=venue_id).exists()
+
+        # Backward compatibility:
+        # - no PromotionVenue + venue null = legacy/admin global promotion
+        # - no PromotionVenue + venue set = legacy single-venue promotion
+        if self.venue_id is None:
+            return True
+        return self.venue_id == venue_id
+
+    def is_valid(self):
+        return self.is_currently_valid()
+
+
+class PromotionVenue(models.Model):
+    promotion = models.ForeignKey(
+        Promotion,
+        on_delete=models.CASCADE,
+        related_name='promotion_venues',
+    )
+    venue = models.ForeignKey(
+        'venues.Venue',
+        on_delete=models.CASCADE,
+        related_name='promotion_links',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'promotion_venue'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['promotion', 'venue'],
+                name='unique_promotion_venue',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.promotion.code} - {self.venue.name}'

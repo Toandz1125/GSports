@@ -226,11 +226,13 @@ class WalletTransaction(models.Model):
     BOOKING = 'BOOKING'
     REFUND = 'REFUND'
     TOPUP = 'TOPUP'
+    WITHDRAW = 'WITHDRAW'
     REWARD = 'REWARD'
     REFERENCE_TYPE_CHOICES = [
         (BOOKING, 'Booking'),
         (REFUND, 'Refund'),
         (TOPUP, 'Topup'),
+        (WITHDRAW, 'Withdraw'),
         (REWARD, 'Reward'),
     ]
 
@@ -239,6 +241,7 @@ class WalletTransaction(models.Model):
     transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPE_CHOICES)
     sub_total = models.DecimalField(max_digits=12, decimal_places=2)
     final_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True)
     reference_type = models.CharField(max_length=20, choices=REFERENCE_TYPE_CHOICES)
     reference_id = models.CharField(max_length=255)
     status = models.CharField(max_length=20)

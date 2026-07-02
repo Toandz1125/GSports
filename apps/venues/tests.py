@@ -1214,3 +1214,145 @@ class VenueFieldApprovalFlowTests(TestCase):
         response = self.client.get(reverse('venues:owner_venue_list'))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'Duyệt yêu cầu')
+
+
+class FieldServiceCreateTests(TestCase):
+    """Feature — "+ Thêm service" on the field-management ``services`` tab.
+
+    Uses the project's real templates/urls (no stub urlconf) so the create
+    button on the services panel and the create form are exercised end to end.
+    """
+
+    def setUp(self):
+        User = get_user_model()
+        self.owner_a_user = User.objects.create_user(
+            username='fsc-owner-a', email='fsc-owner-a@example.com', password='password',
+        )
+        self.owner_a = OwnerProfile.objects.create(
+            user=self.owner_a_user, business_name='FSC Owner A',
+        )
+        self.owner_b_user = User.objects.create_user(
+            username='fsc-owner-b', email='fsc-owner-b@example.com', password='password',
+        )
+        self.owner_b = OwnerProfile.objects.create(
+            user=self.owner_b_user, business_name='FSC Owner B',
+        )
+        self.plain_user = User.objects.create_user(
+            username='fsc-plain', email='fsc-plain@example.com', password='password',
+        )
+
+        self.sport = Sport.objects.create(name='Football', slug='fsc-football')
+        self.field_type = FieldType.objects.create(
+            sport=self.sport, name='5-a-side', slug='fsc-5-a-side', player_count=10,
+        )
+        self.venue_a = Venue.objects.create(
+            owner=self.owner_a, name='FSC Venue A', address='1 A Street',
+        )
+        self.venue_b = Venue.objects.create(
+            owner=self.owner_b, name='FSC Venue B', address='2 B Street',
+        )
+        self.field_a = Field.objects.create(
+            venue=self.venue_a, field_type=self.field_type, name='FSC Field A1', status='ACTIVE',
+        )
+        self.field_b = Field.objects.create(
+            venue=self.venue_b, field_type=self.field_type, name='FSC Field B1', status='ACTIVE',
+        )
+
+    def edit_url(self, field):
+        return reverse('venues:field_edit', kwargs={'pk': field.pk})
+
+    def create_url(self, field):
+        return reverse('venues:field_service_create', kwargs={'pk': field.pk})
+
+    def _payload(self, **overrides):
+        payload = {
+            'name': 'Nước suối',
+            'category': ServiceItem.DRINK,
+            'price': '12000',
+            'stock': '15',
+        }
+        payload.update(overrides)
+        return payload
+
+    # 1. Owner sees the "Thêm service" button on the services tab.
+    def test_owner_sees_add_service_button_on_services_tab(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.get(self.edit_url(self.field_a) + '?tab=services')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '+ Thêm service')
+        self.assertContains(response, f'href="{self.create_url(self.field_a)}"')
+
+    # 2. Owner can open the create form for their own field.
+    def test_owner_can_open_create_form(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.get(self.create_url(self.field_a))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="name"')
+        self.assertContains(response, 'name="price"')
+        # Venue is resolved server-side, never a user-editable field here.
+        self.assertNotContains(response, 'name="venue"')
+
+    # 3. Owner creates a service; it attaches to field.venue and redirects back.
+    def test_owner_creates_service_for_own_field(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.post(self.create_url(self.field_a), self._payload())
+        self.assertRedirects(response, self.edit_url(self.field_a) + '?tab=services')
+        service = ServiceItem.objects.get(name='Nước suối')
+        self.assertEqual(service.venue, self.venue_a)
+        self.assertEqual(service.price, Decimal('12000'))
+        self.assertEqual(service.stock, 15)
+        self.assertTrue(service.is_active)
+
+    # 3b. The created service shows up in the services tab list.
+    def test_created_service_appears_in_services_tab(self):
+        self.client.force_login(self.owner_a_user)
+        self.client.post(self.create_url(self.field_a), self._payload(name='Trà chanh'))
+        response = self.client.get(self.edit_url(self.field_a) + '?tab=services')
+        self.assertContains(response, 'Trà chanh')
+
+    # 4. Owner cannot create a service for another owner's field -> 403.
+    def test_owner_cannot_create_service_for_other_owners_field(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.post(self.create_url(self.field_b), self._payload())
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ServiceItem.objects.filter(name='Nước suối').exists())
+
+    # 5. A user without an owner profile is redirected away (no access).
+    def test_non_owner_cannot_access_create_endpoint(self):
+        self.client.force_login(self.plain_user)
+        get_response = self.client.get(self.create_url(self.field_a))
+        post_response = self.client.post(self.create_url(self.field_a), self._payload())
+        self.assertEqual(get_response.status_code, 302)
+        self.assertEqual(get_response.url, reverse('accounts:dashboard'))
+        self.assertEqual(post_response.status_code, 302)
+        self.assertFalse(ServiceItem.objects.exists())
+
+    # 5b. Anonymous users are redirected to login.
+    def test_anonymous_redirected_to_login(self):
+        response = self.client.get(self.create_url(self.field_a))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('accounts:login'), response.url)
+
+    # 6. Negative price is rejected and no service is created.
+    def test_negative_price_is_rejected(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.post(self.create_url(self.field_a), self._payload(price='-1000'))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ServiceItem.objects.exists())
+        self.assertTrue(response.context['form'].has_error('price'))
+
+    # 6b. Negative stock is rejected and no service is created.
+    def test_negative_stock_is_rejected(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.post(self.create_url(self.field_a), self._payload(stock='-5'))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ServiceItem.objects.exists())
+        self.assertIn('Tồn kho không được âm.', response.context['form'].errors['stock'])
+
+    # 6c. Empty name is rejected.
+    def test_empty_name_is_rejected(self):
+        self.client.force_login(self.owner_a_user)
+        response = self.client.post(self.create_url(self.field_a), self._payload(name='   '))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ServiceItem.objects.exists())
+        self.assertTrue(response.context['form'].has_error('name'))

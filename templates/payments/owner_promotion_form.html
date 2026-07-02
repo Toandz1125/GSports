@@ -1,0 +1,245 @@
+{% extends 'accounts/dashboard.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} — GSports{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+    .owner-promo-form-shell {
+        max-width: 920px;
+        margin: 0 auto;
+    }
+
+    .owner-promo-form-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+        flex-wrap: wrap;
+    }
+
+    .owner-promo-form-header h1 {
+        color: var(--text-main);
+        font-size: 1.75rem;
+        font-weight: 800;
+        margin: 0;
+    }
+
+    .owner-promo-form-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 1.5rem;
+    }
+
+    .owner-promo-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    @media (min-width: 760px) {
+        .owner-promo-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .owner-promo-form-group--wide {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .owner-promo-form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .owner-promo-form-group label {
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        font-weight: 700;
+    }
+
+    .owner-promo-input,
+    .owner-promo-form-group select {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-main);
+        color: var(--text-main);
+        padding: 0.75rem 0.9rem;
+        font-size: 0.9rem;
+    }
+
+    .owner-promo-input:disabled,
+    .owner-promo-form-group select:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+
+    .owner-promo-checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        color: var(--text-main);
+        font-weight: 700;
+    }
+
+    .owner-promo-checkbox-row input {
+        width: 18px;
+        height: 18px;
+    }
+
+    .owner-promo-venue-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .owner-promo-venue-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.6rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .owner-promo-venue-list li {
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-main);
+        color: var(--text-main);
+        padding: 0.75rem 0.85rem;
+    }
+
+    .owner-promo-venue-list label {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        color: var(--text-main);
+        font-weight: 700;
+    }
+
+    .owner-promo-venue-list input {
+        width: 17px;
+        height: 17px;
+    }
+
+    .owner-promo-error {
+        color: var(--error-500);
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .owner-promo-help {
+        color: var(--text-muted);
+        font-size: 0.78rem;
+    }
+
+    .owner-promo-alert {
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        background: rgba(245, 158, 11, 0.1);
+        color: #f59e0b;
+        border-radius: var(--radius-md);
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 1rem;
+        font-weight: 700;
+    }
+
+    .owner-promo-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .btn--secondary {
+        background: var(--bg-main);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+    }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="owner-promo-form-shell">
+    <div class="owner-promo-form-header">
+        <h1>{{ page_title }}</h1>
+        <a href="{{ back_url }}" class="btn btn--secondary">Quay lại</a>
+    </div>
+
+    <div class="owner-promo-form-card">
+        {% if is_used %}
+        <div class="owner-promo-alert">Mã đã có lượt sử dụng. Chỉ các trường an toàn còn có thể thay đổi.</div>
+        {% endif %}
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="owner-promo-form-group owner-promo-form-group--wide">
+                {% for error in form.non_field_errors %}
+                <span class="owner-promo-error">{{ error }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="owner-promo-grid">
+                {% for field in form %}
+                <div class="owner-promo-form-group {% if field.name == 'venues' %}owner-promo-form-group--wide{% endif %}">
+                    {% if field.name == 'is_active' %}
+                    <label class="owner-promo-checkbox-row" for="{{ field.id_for_label }}">
+                        {{ field }}
+                        <span>{{ field.label }}</span>
+                    </label>
+                    {% elif field.name == 'venues' %}
+                    <div class="owner-promo-venue-toolbar">
+                        <label>{{ field.label }}</label>
+                        <button type="button" class="btn btn--secondary btn--sm" data-select-all-venues>Chọn tất cả cơ sở</button>
+                    </div>
+                    {{ field }}
+                    {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% endif %}
+                    {% if field.help_text %}<span class="owner-promo-help">{{ field.help_text }}</span>{% endif %}
+                    {% for error in field.errors %}
+                    <span class="owner-promo-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="owner-promo-form-actions">
+                <a href="{{ back_url }}" class="btn btn--secondary">Hủy</a>
+                <button type="submit" class="btn btn--primary">{{ submit_label }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const button = document.querySelector('[data-select-all-venues]');
+    if (!button) return;
+    button.addEventListener('click', function () {
+        document.querySelectorAll('.owner-promo-venue-list input[type="checkbox"]:not(:disabled)').forEach(function (checkbox) {
+            checkbox.checked = true;
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -70,11 +70,17 @@ from django.urls import include, path, reverse
 from django.utils import timezone
 
 from apps.accounts.models import OwnerProfile, Role, StaffProfile, UserRole
-from apps.payments.models import Payment
+from apps.payments.models import Payment, Promotion, PromotionVenue
 from apps.services.models import BookingService, ServiceItem
 from apps.venues.models import Field, FieldPriceRule, FieldType, Sport, Venue, VenueOperatingHour
 from .forms import BookingCreateForm, generate_time_block_choices
-from .models import Booking, BookingPackage, BookingSlot, SlotLock
+from .models import Booking, BookingPackage, BookingPromotion, BookingSlot, SlotLock
+from .promotions import (
+    apply_promotion_to_booking,
+    get_booking_subtotal,
+    remove_promotion_from_booking,
+    validate_promotion_for_booking,
+)
 from .views import _management_base_queryset
 from .services import (
     BOOKING_NO_SLOT_SELECTED_ERROR,
@@ -3402,4 +3408,339 @@ class BookingPaymentTimeoutTests(ScopedBookingTestCase):
     def test_get_payment_deadline_is_ten_minutes(self):
         now = timezone.now()
         self.assertEqual(get_payment_deadline(now), now + timedelta(minutes=10))
+
+
+class BookingPromotionTests(TestCase):
+    """Mã giảm giá trên trang chi tiết booking (real templates)."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username='promo-customer', email='promo-customer@example.com', password='password',
+        )
+        self.other_customer = User.objects.create_user(
+            username='promo-other', email='promo-other@example.com', password='password',
+        )
+        self.owner_user = User.objects.create_user(
+            username='promo-owner', email='promo-owner@example.com', password='password',
+        )
+        self.owner_profile = OwnerProfile.objects.create(
+            user=self.owner_user, business_name='Promo Owner',
+        )
+        self.sport = Sport.objects.create(name='PromoSport', slug='promo-sport')
+        self.field_type = FieldType.objects.create(
+            sport=self.sport, name='Promo Court', slug='promo-court', player_count=2,
+        )
+        self.venue = Venue.objects.create(
+            owner=self.owner_profile, name='Promo Venue', address='1 Promo Street', status='ACTIVE',
+        )
+        self.other_venue = Venue.objects.create(
+            owner=self.owner_profile, name='Other Promo Venue', address='2 Promo Street', status='ACTIVE',
+        )
+        self.field = Field.objects.create(
+            venue=self.venue, field_type=self.field_type, name='Promo Field', status='ACTIVE',
+        )
+        self.other_field = Field.objects.create(
+            venue=self.other_venue, field_type=self.field_type, name='Other Promo Field', status='ACTIVE',
+        )
+
+    def _make_booking(
+        self,
+        *,
+        user=None,
+        status=Booking.PENDING,
+        court_price=Decimal('200000.00'),
+        deadline_minutes=10,
+        venue=None,
+        field=None,
+        days=14,
+    ):
+        user = user or self.customer
+        venue = venue or self.venue
+        field = field or self.field
+        package = BookingPackage.objects.create(
+            user=user, package_type=BookingPackage.SINGLE, start_date=future_date(days),
+        )
+        deadline = None
+        if deadline_minutes is not None:
+            deadline = timezone.now() + timedelta(minutes=deadline_minutes)
+        booking = Booking.objects.create(
+            booking_package=package, venue=venue, field=field,
+            booking_date=future_date(days), status=status,
+            booking_channel=Booking.WEB, total_amount=court_price,
+            payment_deadline=deadline,
+        )
+        BookingSlot.objects.create(
+            booking=booking, start_time=time(9, 0), end_time=time(10, 0), price=court_price,
+        )
+        return booking
+
+    def _make_promotion(
+        self,
+        *,
+        code='SAVE50',
+        discount_type=Promotion.DiscountType.FIXED,
+        discount_value=Decimal('50000'),
+        max_discount_amount=None,
+        min_order_value=Decimal('0'),
+        venue='__default__',
+        quantity=10,
+        used_quantity=0,
+        start_offset=-10,
+        end_offset=10,
+        is_active=True,
+    ):
+        if venue == '__default__':
+            venue = self.venue
+        today = timezone.localdate()
+        return Promotion.objects.create(
+            venue=venue,
+            code=code,
+            discount_type=discount_type,
+            discount_value=discount_value,
+            max_discount_amount=max_discount_amount,
+            min_order_value=min_order_value,
+            start_date=today + timedelta(days=start_offset),
+            end_date=today + timedelta(days=end_offset),
+            quantity=quantity,
+            used_quantity=used_quantity,
+            is_active=is_active,
+        )
+
+    def _make_multivenue_promotion(self, *, code='MULTIVENUE', venues=None, **kwargs):
+        promotion = self._make_promotion(code=code, venue=None, **kwargs)
+        for venue in venues or [self.venue]:
+            PromotionVenue.objects.create(promotion=promotion, venue=venue)
+        return promotion
+
+    def _apply_url(self, booking):
+        return reverse('bookings:booking_promotion_apply', kwargs={'pk': booking.pk})
+
+    def _remove_url(self, booking):
+        return reverse('bookings:booking_promotion_remove', kwargs={'pk': booking.pk})
+
+    def _detail_url(self, booking):
+        return reverse('bookings:booking_detail', kwargs={'pk': booking.pk})
+
+    # 1. Ô nhập mã hiển thị khi booking PENDING chưa hết hạn.
+    def test_customer_sees_promotion_input_for_pending_booking(self):
+        booking = self._make_booking()
+        self.client.force_login(self.customer)
+        response = self.client.get(self._detail_url(booking))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mã giảm giá')
+        self.assertContains(response, 'Nhập mã giảm giá')
+        self.assertContains(response, 'Áp dụng')
+
+    # 2. Áp dụng mã hợp lệ thành công.
+    def test_apply_valid_promotion(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        promo = self._make_promotion(discount_value=Decimal('50000'), min_order_value=Decimal('100000'))
+        self.client.force_login(self.customer)
+        response = self.client.post(self._apply_url(booking), {'promotion_code': 'SAVE50'})
+        self.assertRedirects(response, self._detail_url(booking))
+        self.assertTrue(BookingPromotion.objects.filter(booking=booking, promotion=promo).exists())
+        promo.refresh_from_db()
+        booking.refresh_from_db()
+        self.assertEqual(promo.used_quantity, 1)
+        self.assertEqual(booking.total_amount, Decimal('150000.00'))
+
+    def test_active_multivenue_promotion_applies_to_matching_venue(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        promo = self._make_multivenue_promotion(
+            code='MATCHVENUE',
+            venues=[self.venue],
+            discount_value=Decimal('40000'),
+        )
+
+        apply_promotion_to_booking(booking, 'MATCHVENUE', user=self.customer)
+
+        booking.refresh_from_db()
+        promo.refresh_from_db()
+        self.assertEqual(booking.total_amount, Decimal('160000.00'))
+        self.assertEqual(promo.used_quantity, 1)
+
+    def test_inactive_promotion_rejected(self):
+        booking = self._make_booking()
+        self._make_multivenue_promotion(code='INACTIVE', venues=[self.venue], is_active=False)
+
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'INACTIVE', user=self.customer)
+
+    def test_multivenue_promotion_applies_to_any_linked_venue(self):
+        other_booking = self._make_booking(
+            venue=self.other_venue,
+            field=self.other_field,
+            court_price=Decimal('200000.00'),
+        )
+        self._make_multivenue_promotion(
+            code='BOTHVENUES',
+            venues=[self.venue, self.other_venue],
+            discount_value=Decimal('30000'),
+        )
+
+        apply_promotion_to_booking(other_booking, 'BOTHVENUES', user=self.customer)
+
+        other_booking.refresh_from_db()
+        self.assertEqual(other_booking.total_amount, Decimal('170000.00'))
+
+    def test_multivenue_promotion_rejects_unlinked_venue(self):
+        booking = self._make_booking()
+        self._make_multivenue_promotion(
+            code='ONLYOTHER',
+            venues=[self.other_venue],
+            discount_value=Decimal('30000'),
+        )
+
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'ONLYOTHER', user=self.customer)
+
+    def test_legacy_single_venue_promotion_still_applies(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        self._make_promotion(code='LEGACY', venue=self.venue, discount_value=Decimal('25000'))
+
+        apply_promotion_to_booking(booking, 'LEGACY', user=self.customer)
+
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_amount, Decimal('175000.00'))
+
+    # 3. Mã hết hạn bị từ chối.
+    def test_expired_promotion_rejected(self):
+        booking = self._make_booking()
+        self._make_promotion(code='EXPIRED', start_offset=-30, end_offset=-1)
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'EXPIRED', user=self.customer)
+
+    # 4. Mã chưa tới ngày bắt đầu bị từ chối.
+    def test_not_started_promotion_rejected(self):
+        booking = self._make_booking()
+        self._make_promotion(code='FUTURE', start_offset=1, end_offset=30)
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'FUTURE', user=self.customer)
+
+    # 5. Mã hết quantity bị từ chối.
+    def test_exhausted_promotion_rejected(self):
+        booking = self._make_booking()
+        self._make_promotion(code='SOLDOUT', quantity=5, used_quantity=5)
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'SOLDOUT', user=self.customer)
+
+    # 6. Mã của venue khác bị từ chối.
+    def test_other_venue_promotion_rejected(self):
+        booking = self._make_booking()
+        self._make_promotion(code='OTHERVENUE', venue=self.other_venue)
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'OTHERVENUE', user=self.customer)
+
+    # 7. Mã toàn hệ thống (venue=None) áp dụng được.
+    def test_system_wide_promotion_applies(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        self._make_promotion(code='GLOBAL', venue=None, discount_value=Decimal('40000'))
+        apply_promotion_to_booking(booking, 'GLOBAL', user=self.customer)
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_amount, Decimal('160000.00'))
+
+    # 8. Không đạt min_order_value bị từ chối.
+    def test_min_order_not_met_rejected(self):
+        booking = self._make_booking(court_price=Decimal('50000.00'))
+        self._make_promotion(code='BIGORDER', min_order_value=Decimal('100000'))
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'BIGORDER', user=self.customer)
+
+    # 9. Discount phần trăm có max_discount_amount tính đúng.
+    def test_percentage_with_max_discount(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        self._make_promotion(
+            code='PCT20',
+            discount_type=Promotion.DiscountType.PERCENTAGE,
+            discount_value=Decimal('20'),
+            max_discount_amount=Decimal('30000'),
+        )
+        booking_promotion = apply_promotion_to_booking(booking, 'PCT20', user=self.customer)
+        # 20% của 200000 = 40000, bị cap còn 30000.
+        self.assertEqual(booking_promotion.discount_amount_applied, Decimal('30000.00'))
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_amount, Decimal('170000.00'))
+
+    # 10. Discount cố định không vượt quá subtotal.
+    def test_fixed_discount_capped_at_subtotal(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        self._make_promotion(
+            code='HUGE',
+            discount_type=Promotion.DiscountType.FIXED,
+            discount_value=Decimal('500000'),
+        )
+        booking_promotion = apply_promotion_to_booking(booking, 'HUGE', user=self.customer)
+        self.assertEqual(booking_promotion.discount_amount_applied, Decimal('200000.00'))
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_amount, Decimal('0.00'))
+
+    # 11. Không cho apply vào booking PAID/CANCELLED.
+    def test_cannot_apply_to_paid_or_cancelled(self):
+        for status in (Booking.PAID, Booking.CANCELLED):
+            with self.subTest(status=status):
+                booking = self._make_booking(status=status)
+                self._make_promotion(code=f'CODE{status}')
+                with self.assertRaises(ValidationError):
+                    validate_promotion_for_booking(booking, f'CODE{status}', user=self.customer)
+
+    # 12. Không cho apply vào booking PENDING nhưng quá payment_deadline.
+    def test_cannot_apply_when_past_deadline(self):
+        booking = self._make_booking(deadline_minutes=-1)
+        self._make_promotion(code='LATE')
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'LATE', user=self.customer)
+
+    # 13. User khác không apply/remove được: 404.
+    def test_other_user_gets_404_on_apply_and_remove(self):
+        booking = self._make_booking()
+        self._make_promotion(code='SAVE50')
+        self.client.force_login(self.other_customer)
+        apply_response = self.client.post(self._apply_url(booking), {'promotion_code': 'SAVE50'})
+        self.assertEqual(apply_response.status_code, 404)
+        remove_response = self.client.post(self._remove_url(booking))
+        self.assertEqual(remove_response.status_code, 404)
+
+    # 14. Gỡ mã thành công.
+    def test_remove_promotion_success(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        promo = self._make_promotion(discount_value=Decimal('50000'))
+        apply_promotion_to_booking(booking, 'SAVE50', user=self.customer)
+        promo.refresh_from_db()
+        self.assertEqual(promo.used_quantity, 1)
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self._remove_url(booking))
+        self.assertRedirects(response, self._detail_url(booking))
+
+        booking.refresh_from_db()
+        promo.refresh_from_db()
+        self.assertFalse(BookingPromotion.objects.filter(booking=booking).exists())
+        self.assertEqual(promo.used_quantity, 0)
+        self.assertEqual(booking.total_amount, get_booking_subtotal(booking))
+        self.assertEqual(booking.total_amount, Decimal('200000.00'))
+
+    # 15. Không cho áp dụng mã thứ hai nếu booking đã có mã.
+    def test_cannot_apply_second_promotion(self):
+        booking = self._make_booking()
+        self._make_promotion(code='FIRST', discount_value=Decimal('20000'))
+        self._make_promotion(code='SECOND', discount_value=Decimal('30000'))
+        apply_promotion_to_booking(booking, 'FIRST', user=self.customer)
+        with self.assertRaises(ValidationError):
+            validate_promotion_for_booking(booking, 'SECOND', user=self.customer)
+
+    # 16. Template detail render không lỗi khi đã có mã.
+    def test_detail_template_renders_with_applied_promotion(self):
+        booking = self._make_booking(court_price=Decimal('200000.00'))
+        apply_promotion_to_booking(
+            booking,
+            self._make_promotion(discount_value=Decimal('50000')).code,
+            user=self.customer,
+        )
+        self.client.force_login(self.customer)
+        response = self.client.get(self._detail_url(booking))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Đã áp dụng')
+        self.assertContains(response, 'SAVE50')
+        self.assertContains(response, 'Gỡ mã')
 

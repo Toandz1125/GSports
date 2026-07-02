@@ -1,0 +1,576 @@
+{% extends 'accounts/dashboard.html' %}
+
+{% block title %}Ví tiền — GSports{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+    .wallet-page {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .wallet-summary {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 1.5rem;
+        align-items: center;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .wallet-summary__label {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+    }
+
+    .wallet-summary__balance {
+        color: var(--text-main);
+        font-size: clamp(1.75rem, 4vw, 2.75rem);
+        font-weight: 800;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+    }
+
+    .wallet-summary__meta {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        margin-top: 0.5rem;
+    }
+
+    .wallet-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        min-width: 260px;
+    }
+
+    .wallet-actions .btn {
+        min-height: 44px;
+        white-space: nowrap;
+    }
+
+    .wallet-btn--credit {
+        background: #059669;
+        color: #fff;
+        box-shadow: 0 4px 10px rgba(5, 150, 105, 0.22);
+    }
+
+    .wallet-btn--credit:hover {
+        background: #047857;
+        color: #fff;
+        transform: translateY(-1px);
+    }
+
+    .wallet-btn--debit {
+        background: rgba(239, 68, 68, 0.1);
+        color: #dc2626;
+        border: 1px solid rgba(239, 68, 68, 0.28);
+    }
+
+    .wallet-btn--debit:hover {
+        background: rgba(239, 68, 68, 0.16);
+        color: #b91c1c;
+        border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .wallet-panel {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .wallet-panel__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .wallet-panel__title {
+        color: var(--text-main);
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .wallet-panel__count {
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+
+    .wallet-table-wrap {
+        overflow-x: auto;
+    }
+
+    .wallet-history {
+        width: 100%;
+        min-width: 780px;
+        border-collapse: collapse;
+    }
+
+    .wallet-history th,
+    .wallet-history td {
+        padding: 0.9rem 1.25rem;
+        border-bottom: 1px solid var(--border-color);
+        text-align: left;
+        vertical-align: middle;
+        font-size: 0.9rem;
+    }
+
+    .wallet-history th {
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        background: var(--bg-main);
+    }
+
+    .wallet-history tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .wallet-history__row--credit {
+        background: rgba(16, 185, 129, 0.055);
+    }
+
+    .wallet-history__row--debit {
+        background: rgba(239, 68, 68, 0.045);
+    }
+
+    .wallet-history__type {
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    .wallet-history__amount {
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .wallet-history__row--credit .wallet-history__amount {
+        color: #059669;
+    }
+
+    .wallet-history__row--debit .wallet-history__amount {
+        color: #dc2626;
+    }
+
+    .wallet-history__balance {
+        color: var(--text-main);
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .wallet-history__description {
+        color: var(--text-muted);
+        max-width: 260px;
+    }
+
+    .wallet-status {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        padding: 0.15rem 0.55rem;
+        border-radius: var(--radius-full);
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .wallet-empty {
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: var(--text-muted);
+    }
+
+    .wallet-empty__icon {
+        width: 3rem;
+        height: 3rem;
+        margin: 0 auto 0.75rem;
+        color: var(--border-color);
+    }
+
+    .wallet-empty__title {
+        color: var(--text-main);
+        font-weight: 700;
+        margin-bottom: 0.25rem;
+    }
+
+    .wallet-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(4px);
+    }
+
+    .wallet-modal.is-open {
+        display: flex;
+    }
+
+    .wallet-modal__dialog {
+        width: min(100%, 420px);
+        background: var(--bg-surface);
+        color: var(--text-main);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-xl);
+        overflow: hidden;
+    }
+
+    .wallet-modal__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .wallet-modal__title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 800;
+    }
+
+    .wallet-modal__close {
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--bg-main);
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 1.3rem;
+        line-height: 1;
+    }
+
+    .wallet-modal__close:hover {
+        color: var(--text-main);
+        border-color: var(--primary-500);
+    }
+
+    .wallet-modal__body {
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .wallet-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .wallet-field label {
+        color: var(--text-main);
+        font-size: 0.9rem;
+        font-weight: 700;
+    }
+
+    .wallet-input-wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        border: 1.5px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--input-bg);
+        overflow: hidden;
+    }
+
+    .wallet-input-wrap:focus-within {
+        border-color: var(--primary-500);
+        box-shadow: 0 0 0 3px var(--primary-100);
+    }
+
+    .wallet-input-wrap input {
+        width: 100%;
+        min-width: 0;
+        border: none;
+        outline: none;
+        padding: 0.8rem 0.9rem;
+        background: transparent;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+
+    .wallet-input-wrap span {
+        color: var(--text-muted);
+        font-weight: 800;
+        padding: 0 0.9rem;
+        border-left: 1px solid var(--border-color);
+    }
+
+    .wallet-form-error {
+        min-height: 1.2rem;
+        color: #dc2626;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .wallet-modal__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-top: 1px solid var(--border-color);
+        background: var(--bg-main);
+    }
+
+    @media (max-width: 760px) {
+        .wallet-summary {
+            grid-template-columns: 1fr;
+            padding: 1.25rem;
+        }
+
+        .wallet-actions {
+            min-width: 0;
+            width: 100%;
+        }
+
+        .wallet-panel__header {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+    }
+
+    @media (max-width: 460px) {
+        .wallet-actions {
+            grid-template-columns: 1fr;
+        }
+
+        .wallet-modal__footer {
+            flex-direction: column-reverse;
+        }
+
+        .wallet-modal__footer .btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="wallet-page">
+    <section class="wallet-summary" aria-labelledby="wallet-balance-title">
+        <div>
+            <div class="wallet-summary__label" id="wallet-balance-title">Số dư ví hiện tại</div>
+            <div class="wallet-summary__balance" data-wallet-balance>{{ wallet_balance_display }}</div>
+            <div class="wallet-summary__meta">Ví nội bộ minh hoạ của tài khoản {{ request.user.email }}</div>
+        </div>
+        <div class="wallet-actions">
+            <button type="button" class="btn wallet-btn--credit" data-open-wallet-modal="top-up">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Nạp tiền</span>
+            </button>
+            <button type="button" class="btn wallet-btn--debit" data-open-wallet-modal="withdraw">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>
+                <span>Rút tiền</span>
+            </button>
+        </div>
+    </section>
+
+    <section class="wallet-panel" aria-labelledby="wallet-history-title">
+        <div class="wallet-panel__header">
+            <h2 class="wallet-panel__title" id="wallet-history-title">Lịch sử giao dịch</h2>
+            <span class="wallet-panel__count">{{ transaction_rows|length }} giao dịch gần nhất</span>
+        </div>
+
+        {% if transaction_rows %}
+        <div class="wallet-table-wrap">
+            <table class="wallet-history">
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Loại giao dịch</th>
+                        <th>Số tiền</th>
+                        <th>Số dư sau giao dịch</th>
+                        <th>Mô tả</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in transaction_rows %}
+                    <tr class="wallet-history__row {{ row.row_class }}">
+                        <td>{{ row.created_at|date:"d/m/Y H:i" }}</td>
+                        <td class="wallet-history__type">{{ row.transaction_type_label }}</td>
+                        <td class="wallet-history__amount">{{ row.amount_display }}</td>
+                        <td class="wallet-history__balance">{{ row.balance_after_display }}</td>
+                        <td class="wallet-history__description">{{ row.description }}</td>
+                        <td><span class="wallet-status wallet-status--{{ row.status|lower }}">{{ row.status_label }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="wallet-empty">
+            <svg class="wallet-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M8 14h.01M12 14h.01"/></svg>
+            <div class="wallet-empty__title">Chưa có giao dịch nào</div>
+            <div>Nạp hoặc rút tiền để xem lịch sử ví tại đây.</div>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<div class="wallet-modal" id="wallet-top-up-modal" data-wallet-modal aria-hidden="true">
+    <div class="wallet-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="wallet-top-up-title">
+        <div class="wallet-modal__header">
+            <h3 class="wallet-modal__title" id="wallet-top-up-title">Nạp tiền vào ví</h3>
+            <button type="button" class="wallet-modal__close" data-close-wallet-modal aria-label="Đóng">&times;</button>
+        </div>
+        <form method="post" action="{% url 'accounts:wallet_top_up' %}" data-wallet-form data-max-amount="{{ max_wallet_transaction_amount }}">
+            {% csrf_token %}
+            <div class="wallet-modal__body">
+                <div class="wallet-field">
+                    <label for="wallet-top-up-amount">Số tiền</label>
+                    <div class="wallet-input-wrap">
+                        <input id="wallet-top-up-amount" type="number" name="amount" min="1000" max="{{ max_wallet_transaction_amount }}" step="1000" inputmode="numeric" required>
+                        <span>₫</span>
+                    </div>
+                </div>
+                <div class="wallet-form-error" data-wallet-error></div>
+            </div>
+            <div class="wallet-modal__footer">
+                <button type="button" class="btn btn--secondary" data-close-wallet-modal>Hủy</button>
+                <button type="submit" class="btn wallet-btn--credit">Xác nhận nạp</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="wallet-modal" id="wallet-withdraw-modal" data-wallet-modal aria-hidden="true">
+    <div class="wallet-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="wallet-withdraw-title">
+        <div class="wallet-modal__header">
+            <h3 class="wallet-modal__title" id="wallet-withdraw-title">Rút tiền khỏi ví</h3>
+            <button type="button" class="wallet-modal__close" data-close-wallet-modal aria-label="Đóng">&times;</button>
+        </div>
+        <form method="post" action="{% url 'accounts:wallet_withdraw' %}" data-wallet-form data-max-amount="{{ max_wallet_transaction_amount }}">
+            {% csrf_token %}
+            <div class="wallet-modal__body">
+                <div class="wallet-field">
+                    <label for="wallet-withdraw-amount">Số tiền</label>
+                    <div class="wallet-input-wrap">
+                        <input id="wallet-withdraw-amount" type="number" name="amount" min="1000" max="{{ max_wallet_transaction_amount }}" step="1000" inputmode="numeric" required>
+                        <span>₫</span>
+                    </div>
+                </div>
+                <div class="wallet-form-error" data-wallet-error></div>
+            </div>
+            <div class="wallet-modal__footer">
+                <button type="button" class="btn btn--secondary" data-close-wallet-modal>Hủy</button>
+                <button type="submit" class="btn wallet-btn--debit">Xác nhận rút</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modals = document.querySelectorAll('[data-wallet-modal]');
+
+    function closeModal(modal) {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        const form = modal.querySelector('[data-wallet-form]');
+        if (form) {
+            form.reset();
+            const error = form.querySelector('[data-wallet-error]');
+            if (error) error.textContent = '';
+        }
+    }
+
+    function openModal(type) {
+        const modal = document.getElementById(type === 'withdraw' ? 'wallet-withdraw-modal' : 'wallet-top-up-modal');
+        if (!modal) return;
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        const input = modal.querySelector('input[name="amount"]');
+        if (input) window.setTimeout(function () { input.focus(); }, 50);
+    }
+
+    document.querySelectorAll('[data-open-wallet-modal]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            openModal(button.getAttribute('data-open-wallet-modal'));
+        });
+    });
+
+    document.querySelectorAll('[data-close-wallet-modal]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const modal = button.closest('[data-wallet-modal]');
+            if (modal) closeModal(modal);
+        });
+    });
+
+    modals.forEach(function (modal) {
+        modal.addEventListener('click', function (event) {
+            if (event.target === modal) closeModal(modal);
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            modals.forEach(function (modal) {
+                if (modal.classList.contains('is-open')) closeModal(modal);
+            });
+        }
+    });
+
+    document.querySelectorAll('[data-wallet-form]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            const input = form.querySelector('input[name="amount"]');
+            const error = form.querySelector('[data-wallet-error]');
+            const maxAmount = Number(form.getAttribute('data-max-amount') || '100000000');
+            const rawValue = input ? input.value.trim() : '';
+            const amount = Number(rawValue);
+            let message = '';
+
+            if (!rawValue) {
+                message = 'Vui lòng nhập số tiền.';
+            } else if (!Number.isFinite(amount)) {
+                message = 'Số tiền không hợp lệ.';
+            } else if (amount <= 0) {
+                message = 'Số tiền phải lớn hơn 0.';
+            } else if (amount < 1000) {
+                message = 'Số tiền tối thiểu là 1.000 ₫.';
+            } else if (amount % 1000 !== 0) {
+                message = 'Số tiền phải là bội số của 1.000 ₫.';
+            } else if (amount > maxAmount) {
+                message = 'Mỗi giao dịch tối đa 100.000.000 ₫.';
+            }
+
+            if (message) {
+                event.preventDefault();
+                if (error) error.textContent = message;
+                if (input) input.focus();
+            } else if (error) {
+                error.textContent = '';
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

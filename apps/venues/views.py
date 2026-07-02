@@ -22,6 +22,7 @@ from apps.bookings.permissions import (
     user_has_role,
 )
 from apps.core.models import AuditLog
+from apps.services.forms import FieldServiceItemForm
 from apps.services.models import ServiceItem
 from .forms import (
     AdminVenueForm,
@@ -1613,6 +1614,38 @@ class FieldServiceToggleView(OwnerFieldManageMixin, View):
             )
         messages.success(request, message)
         return redirect(self.tab_url('services'))
+
+
+class FieldServiceCreateView(OwnerFieldManageMixin, FormView):
+    """GET/POST ``/co-so/san/<pk>/dich-vu/them/`` — create a service for the field's venue.
+
+    Reuses the field-management permission convention (owner-of-venue only, 403
+    otherwise). The new service is always attached to ``field.venue`` resolved on
+    the server, so an owner can never create a service for another owner's venue.
+    On success it redirects back to the ``services`` tab of the manage screen.
+    """
+
+    template_name = 'venues/field_service_form.html'
+    form_class = FieldServiceItemForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['venue'] = self.field.venue
+        return kwargs
+
+    def form_valid(self, form):
+        service_item = form.save()
+        messages.success(self.request, f'Đã thêm dịch vụ "{service_item.name}".')
+        return redirect(self.tab_url('services'))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['field'] = self.field
+        context['venue'] = self.field.venue
+        context['page_title'] = f'Thêm dịch vụ — {self.field.name}'
+        context['submit_label'] = 'Lưu service'
+        context['cancel_url'] = self.tab_url('services')
+        return context
 
 
 class AdminRegistrationRequestRejectView(AdminRequiredMixin, View):

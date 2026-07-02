@@ -14,6 +14,11 @@ urlpatterns = [
     # --- Dashboard ---
     path('dashboard/',        views.DashboardView.as_view(),         name='dashboard'),
 
+    # --- Ví tiền nội bộ (Wallet) ---
+    path('vi-tien/',          views.WalletView.as_view(),            name='wallet'),
+    path('vi-tien/nap/',      views.WalletTopUpView.as_view(),       name='wallet_top_up'),
+    path('vi-tien/rut/',      views.WalletWithdrawView.as_view(),    name='wallet_withdraw'),
+
     # --- Hồ sơ (Profile) ---
     path('ho-so/',            views.ProfileView.as_view(),           name='profile'),
     path('ho-so/chinh-sua/',  views.ProfileUpdateView.as_view(),     name='profile_edit'),

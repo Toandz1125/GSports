@@ -1,6 +1,9 @@
 {% comment %}Panel 3 — menu dịch vụ của cơ sở chứa sân (field.venue). AJAX re-render thay thế nội dung này.{% endcomment %}
 <div class="fm-card" data-services-panel>
-    <h2 class="fm-card__title">Chỉnh services / menu dịch vụ</h2>
+    <div class="fm-card__header">
+        <h2 class="fm-card__title">Chỉnh services / menu dịch vụ</h2>
+        <a href="{% url 'venues:field_service_create' field.pk %}" class="btn btn--primary fm-add-service">+ Thêm service</a>
+    </div>
 
     {% if service_items %}
     <div class="fm-services-grid">

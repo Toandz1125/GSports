@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,6 +21,15 @@ from .forms import (
     UserProfileForm,
 )
 from .models import User, CustomerProfile, Role, UserRole, Wallet
+from .services import (
+    MAX_WALLET_TRANSACTION_AMOUNT,
+    WalletServiceError,
+    build_wallet_transaction_rows,
+    format_vnd,
+    get_or_create_wallet,
+    top_up_wallet,
+    withdraw_wallet,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -637,6 +647,98 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             context['cust_reviews'] = Review.objects.filter(user=user).select_related('venue').order_by('-created_at')[:10]
 
         return context
+
+
+# ---------------------------------------------------------------------------
+# Ví tiền nội bộ (Wallet)
+# ---------------------------------------------------------------------------
+
+def _wallet_wants_json(request):
+    return (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.headers.get('Accept') == 'application/json'
+    )
+
+
+def _wallet_error_message(exc):
+    if hasattr(exc, 'messages') and exc.messages:
+        return exc.messages[0]
+    return str(exc)
+
+
+class WalletView(LoginRequiredMixin, TemplateView):
+    """Trang ví của user đang đăng nhập."""
+
+    template_name = 'accounts/wallet.html'
+    login_url = reverse_lazy('accounts:login')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        wallet = get_or_create_wallet(self.request.user)
+        transactions = wallet.transactions.order_by('-created_at')[:50]
+        context.update({
+            'page_title': 'Ví tiền',
+            'wallet': wallet,
+            'wallet_balance_display': format_vnd(wallet.balance),
+            'transactions': transactions,
+            'transaction_rows': build_wallet_transaction_rows(transactions),
+            'max_wallet_transaction_amount': int(MAX_WALLET_TRANSACTION_AMOUNT),
+        })
+        return context
+
+
+class WalletTopUpView(LoginRequiredMixin, View):
+    """Nạp tiền minh hoạ vào ví của user hiện tại."""
+
+    login_url = reverse_lazy('accounts:login')
+
+    def post(self, request, *args, **kwargs):
+        try:
+            result = top_up_wallet(request.user, request.POST.get('amount'))
+        except WalletServiceError as exc:
+            message = _wallet_error_message(exc)
+            if _wallet_wants_json(request):
+                return JsonResponse({'ok': False, 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('accounts:wallet')
+
+        message = f'Nạp {format_vnd(result.transaction.final_amount)} thành công.'
+        if _wallet_wants_json(request):
+            return JsonResponse({
+                'ok': True,
+                'message': message,
+                'balance': str(result.wallet.balance),
+                'balance_display': format_vnd(result.wallet.balance),
+            })
+        messages.success(request, message)
+        return redirect('accounts:wallet')
+
+
+class WalletWithdrawView(LoginRequiredMixin, View):
+    """Rút tiền minh hoạ từ ví của user hiện tại."""
+
+    login_url = reverse_lazy('accounts:login')
+
+    def post(self, request, *args, **kwargs):
+        try:
+            result = withdraw_wallet(request.user, request.POST.get('amount'))
+        except WalletServiceError as exc:
+            message = _wallet_error_message(exc)
+            if _wallet_wants_json(request):
+                return JsonResponse({'ok': False, 'message': message}, status=400)
+            messages.error(request, message)
+            return redirect('accounts:wallet')
+
+        message = f'Rút {format_vnd(result.transaction.final_amount)} thành công.'
+        if _wallet_wants_json(request):
+            return JsonResponse({
+                'ok': True,
+                'message': message,
+                'balance': str(result.wallet.balance),
+                'balance_display': format_vnd(result.wallet.balance),
+            })
+        messages.success(request, message)
+        return redirect('accounts:wallet')
 
 
 
@@ -1332,7 +1434,6 @@ class AdminUserDeleteView(AdminRequiredMixin, View):
 
 
 from django.template.loader import render_to_string
-from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST, require_GET
 from .models import Notification

@@ -12,6 +12,8 @@ from .views import (
     BookingListView,
     BookingStatusView,
     CancelBookingView,
+    ApplyBookingPromotionView,
+    RemoveBookingPromotionView,
     OwnerBookingFieldOptionsView,
     OwnerBookingDetailView,
     OwnerBookingListView,
@@ -45,6 +47,8 @@ urlpatterns = [
     path('<uuid:pk>/', BookingDetailView.as_view(), name='booking_detail'),
     path('<uuid:booking_pk>/review/', CreateBookingReviewView.as_view(), name='booking_review'),
     path('<uuid:pk>/cancel/', CancelBookingView.as_view(), name='booking_cancel'),
+    path('<uuid:pk>/promotion/apply/', ApplyBookingPromotionView.as_view(), name='booking_promotion_apply'),
+    path('<uuid:pk>/promotion/remove/', RemoveBookingPromotionView.as_view(), name='booking_promotion_remove'),
     path('<uuid:booking_pk>/checkout/', BookingCheckoutView.as_view(), name='booking_checkout'),
     path('<uuid:booking_pk>/pay/', BookingPayView.as_view(), name='booking_pay'),
 ]

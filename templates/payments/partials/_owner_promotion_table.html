@@ -1,0 +1,92 @@
+{% if promotions %}
+<div class="owner-promo-table-wrap">
+    <table class="owner-promo-table">
+        <thead>
+            <tr>
+                <th>Mã</th>
+                <th>Loại</th>
+                <th>Giá trị</th>
+                <th>Giảm tối đa</th>
+                <th>Đơn tối thiểu</th>
+                <th>Cơ sở áp dụng</th>
+                <th>Hiệu lực</th>
+                <th>Lượt dùng</th>
+                <th>Trạng thái</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for promotion in promotions %}
+            <tr>
+                <td>
+                    <strong class="owner-promo-code">{{ promotion.code }}</strong>
+                </td>
+                <td>{{ promotion.get_discount_type_display }}</td>
+                <td>
+                    {% if promotion.discount_type == 'PERCENTAGE' %}
+                    {{ promotion.discount_value|floatformat:0 }}%
+                    {% else %}
+                    {{ promotion.discount_value|floatformat:0 }}đ
+                    {% endif %}
+                </td>
+                <td>
+                    {% if promotion.max_discount_amount %}
+                    {{ promotion.max_discount_amount|floatformat:0 }}đ
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>{{ promotion.min_order_value|floatformat:0 }}đ</td>
+                <td>
+                    <div class="owner-promo-badges">
+                        {% if promotion.promotion_venues.all %}
+                            {% for link in promotion.promotion_venues.all %}
+                                {% if forloop.counter <= 3 %}
+                                <span class="owner-promo-badge">{{ link.venue.name }}</span>
+                                {% endif %}
+                            {% endfor %}
+                            {% if promotion.promotion_venues.all|length > 3 %}
+                            <span class="owner-promo-badge owner-promo-badge--muted">+{{ promotion.promotion_venues.all|length|add:"-3" }} cơ sở</span>
+                            {% endif %}
+                        {% elif promotion.venue_id %}
+                            <span class="owner-promo-badge">{{ promotion.venue.name }}</span>
+                        {% else %}
+                            <span class="owner-promo-badge owner-promo-badge--muted">Toàn hệ thống</span>
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    <span class="owner-promo-date">{{ promotion.start_date|date:"d/m/Y" }}</span>
+                    <span class="owner-promo-date-separator">→</span>
+                    <span class="owner-promo-date">{{ promotion.end_date|date:"d/m/Y" }}</span>
+                </td>
+                <td>{{ promotion.used_quantity }}/{{ promotion.quantity }}</td>
+                <td>
+                    <span class="owner-promo-status {% if promotion.is_active %}owner-promo-status--on{% else %}owner-promo-status--off{% endif %}">
+                        {% if promotion.is_active %}Đang bật{% else %}Đang tắt{% endif %}
+                    </span>
+                </td>
+                <td>
+                    <div class="owner-promo-actions">
+                        <a href="{% url 'payments:owner_promotion_update' promotion.pk %}" class="btn btn--secondary btn--sm">Sửa</a>
+                        <form method="post" action="{% url 'payments:owner_promotion_toggle' promotion.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--secondary btn--sm">
+                                {% if promotion.is_active %}Tắt{% else %}Bật{% endif %}
+                            </button>
+                        </form>
+                        <a href="{% url 'payments:owner_promotion_delete' promotion.pk %}" class="btn btn--danger-outline btn--sm">Xóa</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="owner-promo-empty">
+    <h2>Chưa có mã giảm giá</h2>
+    <p>Tạo mã đầu tiên để áp dụng cho cơ sở của bạn.</p>
+    <a href="{% url 'payments:owner_promotion_create' %}" class="btn btn--primary">Tạo mã giảm giá</a>
+</div>
+{% endif %}

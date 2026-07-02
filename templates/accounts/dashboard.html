@@ -56,6 +56,13 @@
             </a>
             {% endif %}
 
+            {% if user.owner_profile and not request.user.is_admin %}
+            <a href="{% url 'payments:owner_promotion_list' %}" class="sidebar__link {% if request.resolver_match.app_name == 'payments' and request.resolver_match.url_name in 'owner_promotion_list owner_promotion_create owner_promotion_update owner_promotion_toggle owner_promotion_delete' %}sidebar__link--active{% endif %}" id="nav-promotions">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 1 1 2.25-3.6L12 7z"/><path d="M12 7h4.5a2.5 2.5 0 1 0-2.25-3.6L12 7z"/></svg>
+                <span>Mã giảm giá</span>
+            </a>
+            {% endif %}
+
             {% if user.owner_profile %}
             <a href="{% url 'accounts:staff_list' %}" class="sidebar__link {% if request.resolver_match.url_name in 'staff_list staff_create staff_edit' %}sidebar__link--active{% endif %}" id="nav-staff-list">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -96,6 +103,11 @@
             </a>
             {% endif %}
 
+            <a href="{% url 'accounts:wallet' %}" class="sidebar__link {% if request.resolver_match.url_name == 'wallet' or request.resolver_match.url_name == 'wallet_top_up' or request.resolver_match.url_name == 'wallet_withdraw' %}sidebar__link--active{% endif %}" id="nav-wallet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h15a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M3 7h16a2 2 0 0 1 2 2v2h-5a2 2 0 0 0 0 4h5v3"/><path d="M17 13h.01"/></svg>
+                <span>Ví tiền</span>
+            </a>
+
             <a href="{% url 'accounts:profile' %}" class="sidebar__link {% if request.resolver_match.url_name == 'profile' %}sidebar__link--active{% endif %}" id="nav-profile">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 <span>Hồ sơ</span>
@@ -131,7 +143,7 @@
             <button class="topbar__toggle" id="sidebar-toggle" aria-label="Toggle menu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
             </button>
-            <h2 class="topbar__title">Dashboard</h2>
+            <h2 class="topbar__title">{{ page_title|default:"Dashboard" }}</h2>
 
             <!-- Right controls -->
             <div class="topbar__controls">
