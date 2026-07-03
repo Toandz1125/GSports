@@ -285,11 +285,181 @@
     .booking-table tbody tr[data-target-url] {
         cursor: pointer;
     }
+
+    @media (max-width: 1279px) {
+        .booking-history--customer .booking-col-customer,
+        .booking-history--customer .booking-col-amount {
+            display: none;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .booking-history-customer-scope .booking-history-table-wrap {
+            background: transparent;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+            overflow-x: visible;
+            width: 100%;
+        }
+
+        .booking-history-customer-scope .booking-history-table {
+            min-width: 0 !important;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 12px;
+        }
+
+        .booking-history-customer-scope .booking-history-table thead {
+            display: none;
+        }
+
+        .booking-history-customer-scope .booking-history-table tbody {
+            display: block;
+            width: 100%;
+        }
+
+        .booking-history-customer-scope .booking-history-table tbody tr {
+            display: block;
+            width: 100%;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-surface);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .booking-history-customer-scope .booking-history-table tbody tr[data-target-url]:hover {
+            border-color: var(--primary-500);
+        }
+
+        .booking-history-customer-scope .booking-history-table tbody td {
+            display: grid;
+            grid-template-columns: 120px minmax(0, 1fr);
+            column-gap: 14px;
+            align-items: start;
+            width: 100%;
+            min-width: 0;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-main);
+            white-space: normal;
+            word-break: break-word;
+        }
+
+        .booking-history-customer-scope .booking-history-table tbody td:last-child,
+        .booking-history-customer-scope .booking-history-table tbody .booking-col-status {
+            border-bottom: 0;
+        }
+
+        .booking-history-customer-scope .booking-col-customer,
+        .booking-history-customer-scope .booking-col-amount,
+        .booking-history-customer-scope .booking-col-actions {
+            display: none !important;
+        }
+
+        .booking-history-customer-scope .booking-col-venue::before {
+            content: "Cơ sở & sân";
+        }
+
+        .booking-history-customer-scope .booking-col-date::before {
+            content: "Ngày đặt";
+        }
+
+        .booking-history-customer-scope .booking-col-time::before {
+            content: "Giờ đặt";
+        }
+
+        .booking-history-customer-scope .booking-col-status::before {
+            content: "Trạng thái";
+        }
+
+        .booking-history-customer-scope .booking-col-venue::before,
+        .booking-history-customer-scope .booking-col-date::before,
+        .booking-history-customer-scope .booking-col-time::before,
+        .booking-history-customer-scope .booking-col-status::before {
+            grid-column: 1;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            line-height: 1.35;
+        }
+
+        .booking-history-customer-scope .booking-col-venue > *,
+        .booking-history-customer-scope .booking-col-date > *,
+        .booking-history-customer-scope .booking-col-time > *,
+        .booking-history-customer-scope .booking-col-status > * {
+            grid-column: 2;
+            min-width: 0;
+        }
+
+        .booking-history-customer-scope .booking-col-venue {
+            align-items: start;
+        }
+
+        .booking-history-customer-scope .booking-col-venue .venue-info__name,
+        .booking-history-customer-scope .booking-col-venue .venue-info__sub {
+            overflow-wrap: anywhere;
+        }
+
+        .booking-history-customer-scope .booking-col-time {
+            align-items: center;
+        }
+
+        .booking-history-customer-scope .booking-col-time .slot-badge,
+        .booking-history-customer-scope .booking-col-time .time-badge,
+        .booking-history-customer-scope .booking-col-time span,
+        .booking-history-customer-scope .booking-col-time .booking-time-chip {
+            display: inline-flex;
+            width: fit-content;
+            max-width: 100%;
+            margin: 2px 4px 2px 0;
+            white-space: nowrap;
+        }
+
+        .booking-history-customer-scope .booking-col-time .booking-slots,
+        .booking-history-customer-scope .booking-col-time .slot-list,
+        .booking-history-customer-scope .booking-col-time .time-list {
+            grid-column: 2;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .booking-history-customer-scope .booking-col-status {
+            align-items: center;
+        }
+
+        .booking-history-customer-scope .status-badge {
+            justify-self: start;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
+
+        .booking-history-customer-scope .no-results-row {
+            box-shadow: none;
+        }
+
+        .booking-history-customer-scope .no-results-row td {
+            display: block;
+            padding: 2rem 1rem !important;
+            text-align: center !important;
+        }
+
+        .booking-history-customer-scope .no-results-row td::before {
+            content: none;
+        }
+    }
 </style>
 {% endblock %}
 
 {% block dashboard_content %}
-<div class="booking-container">
+<div class="booking-container{% if show_customer_booking_actions %} booking-history--customer booking-history-customer-scope{% endif %}">
     <div class="booking-header-row">
         <div class="booking-title-area">
             <h2>{{ page_title }}</h2>
@@ -356,17 +526,17 @@
     <div class="filter-count" id="booking-filter-count"></div>
 
     <!-- Table -->
-    <div class="table-responsive">
-        <table class="booking-table">
+    <div class="table-responsive booking-history-table-wrap">
+        <table class="booking-table booking-history-table{% if show_customer_booking_actions %} booking-table--customer{% endif %}">
             <thead>
                 <tr>
-                    <th>Cơ sở & Sân</th>
-                    <th>Khách hàng</th>
-                    <th>Ngày đặt</th>
-                    <th>Giờ đặt</th>
-                    <th>Tổng tiền</th>
-                    <th>Trạng thái</th>
-                    <th>Hành động</th>
+                    <th class="booking-col-venue">Cơ sở & sân</th>
+                    <th class="booking-col-customer">Khách hàng</th>
+                    <th class="booking-col-date">Ngày đặt</th>
+                    <th class="booking-col-time">Giờ đặt</th>
+                    <th class="booking-col-amount">Tổng tiền</th>
+                    <th class="booking-col-status">Trạng thái</th>
+                    <th class="booking-col-actions">Hành động</th>
                 </tr>
             </thead>
             <tbody id="booking-tbody">
@@ -374,31 +544,35 @@
                 <tr data-venue="{{ booking.venue.name|lower }}" data-field="{{ booking.field.name|lower }}"
                     data-email="{{ booking.booking_package.user.email|lower }}"
                     data-name="{% if booking.booking_package.user.first_name or booking.booking_package.user.last_name %}{{ booking.booking_package.user.first_name|lower }} {{ booking.booking_package.user.last_name|lower }}{% endif %}"
-                    data-date="{{ booking.booking_date|date:'Y-m-d' }}" data-status="{{ booking.status|lower }}"{% if booking.history_target_url %} data-target-url="{{ booking.history_target_url }}"{% endif %}>
-                    <td>
+                    data-date="{{ booking.booking_date|date:'Y-m-d' }}" data-status="{{ booking.status|lower }}"{% if booking.history_target_url %} data-target-url="{{ booking.history_target_url }}"{% endif %}{% if booking.history_detail_url %} data-detail-url="{{ booking.history_detail_url }}"{% endif %}>
+                    <td class="booking-col-venue" data-label="Cơ sở & sân">
                         <div class="venue-info">
                             <span class="venue-info__name">{{ booking.venue.name }}</span>
                             <span class="venue-info__sub">{{ booking.field.name }}</span>
                         </div>
                     </td>
-                    <td>
+                    <td class="booking-col-customer" data-label="Khách hàng">
                         <div class="user-info">
                             <span class="user-info__name">{% if booking.booking_package.user.first_name or booking.booking_package.user.last_name %}{{ booking.booking_package.user.first_name }} {{ booking.booking_package.user.last_name }}{% else %}Khách hàng{% endif %}</span>
                             <span class="user-info__email">{{ booking.booking_package.user.email }}</span>
                         </div>
                     </td>
-                    <td>{{ booking.booking_date|date:"d/m/Y" }}</td>
-                    <td>
+                    <td class="booking-col-date" data-label="Ngày đặt">
+                        <span class="booking-date-value">{{ booking.booking_date|date:"d/m/Y" }}</span>
+                    </td>
+                    <td class="booking-col-time" data-label="Giờ đặt">
+                        <div class="time-list">
                         {% for slot in booking.slots.all %}
                         <span class="time-badge">{{ slot.start_time|time:"H:i" }}-{{ slot.end_time|time:"H:i" }}</span>
-                        {% empty %}—{% endfor %}
+                        {% empty %}<span>—</span>{% endfor %}
+                        </div>
                     </td>
-                    <td class="font-semibold" style="color: var(--text-main);">{{ booking.total_amount|floatformat:0 }}
+                    <td class="booking-col-amount font-semibold" data-label="Tổng tiền" style="color: var(--text-main);">{{ booking.total_amount|floatformat:0 }}
                         VNĐ</td>
-                    <td>
+                    <td class="booking-col-status" data-label="Trạng thái">
                         <span class="status-badge status-badge--{{ booking.status|lower }}">{{ booking.get_status_display }}</span>
                     </td>
-                    <td>
+                    <td class="booking-col-actions" data-label="Hành động">
                         {% if booking.history_action_type != 'none' or booking.history_can_cancel %}
                         <div class="booking-actions" data-booking-actions>
                             {% if booking.history_action_type == 'pay' %}
@@ -529,15 +703,19 @@
             doFilter();
         };
 
-        // Row click -> the row's primary target (checkout for payable, invoice for
-        // paid, otherwise detail). Scoped to this table only. Ignores clicks on
-        // interactive elements so the action controls keep their own behaviour;
-        // the visible action links are the no-JS fallback.
+        // Row click -> the row's primary target. On customer mobile, where
+        // actions are hidden, prefer the detail URL so the compact row remains
+        // a predictable drill-in.
         tbody.addEventListener('click', function (event) {
             const row = event.target.closest('tr[data-target-url]');
             if (!row || !tbody.contains(row)) return;
             if (event.target.closest('a, button, form, input, select, textarea, label')) return;
-            const url = row.getAttribute('data-target-url');
+            const isCustomerMobile = row.closest('.booking-history--customer')
+                && window.matchMedia
+                && window.matchMedia('(max-width: 767px)').matches;
+            const url = isCustomerMobile
+                ? (row.getAttribute('data-detail-url') || row.getAttribute('data-target-url'))
+                : row.getAttribute('data-target-url');
             if (url) window.location.href = url;
         });
     })();
