@@ -9,7 +9,7 @@
         Bạn có chắc muốn tắt dịch vụ <strong style="color:var(--text-main);">{{ service_item.name }}</strong>?
         Dịch vụ sẽ ngừng bán và không hiển thị khi khách đặt sân.
     </p>
-    <form method="post" style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1.5rem;">
+    <form method="post" style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1.5rem;flex-wrap:wrap;">
         {% csrf_token %}
         <a href="{% url 'services:owner_serviceitem_list' %}" class="btn btn--secondary" style="background-color:var(--bg-main);border:1px solid var(--border-color);color:var(--text-main);">Hủy bỏ</a>
         <button type="submit" class="btn btn--danger">Tắt dịch vụ</button>

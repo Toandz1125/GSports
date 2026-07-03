@@ -40,6 +40,10 @@
     --radius-lg:   0.75rem;
     --radius-xl:   1rem;
     --radius-full: 9999px;
+    --sidebar-width: 250px;
+    --content-padding: 2rem;
+    --card-radius: var(--radius-lg);
+    --mobile-header-height: 64px;
 
     /* Transitions */
     --transition-fast:   150ms cubic-bezier(0.4, 0, 0.2, 1);

@@ -1,0 +1,79 @@
+{% if bookings %}
+  <div class="table-wrap table-responsive">
+    <table class="management-table">
+      <thead>
+        <tr>
+          <th>Mã booking</th>
+          <th>Khách hàng</th>
+          <th>Cơ sở / sân</th>
+          <th>Ngày</th>
+          <th>Khung giờ</th>
+          <th>Tổng tiền</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for booking in bookings %}
+          <tr>
+            <td>
+              <strong>#{{ booking.pk|truncatechars:8 }}</strong>
+            </td>
+            <td>
+              <div>
+                <strong>
+                  {% if booking.booking_package.user.get_full_name %}
+                    {{ booking.booking_package.user.get_full_name }}
+                  {% else %}
+                    {{ booking.booking_package.user.username|default:"Khách hàng" }}
+                  {% endif %}
+                </strong>
+                <p class="muted">{{ booking.booking_package.user.email }}</p>
+              </div>
+            </td>
+            <td>
+              <div>
+                <strong>{{ booking.venue.name }}</strong>
+                <p class="muted">{{ booking.field.name }}</p>
+              </div>
+            </td>
+            <td>{{ booking.booking_date|date:"d/m/Y" }}</td>
+            <td>
+              {% for slot in booking.slots.all %}
+                <span class="status-badge">{{ slot.start_time|time:"H:i" }}-{{ slot.end_time|time:"H:i" }}</span>
+              {% empty %}
+                <span class="muted">Chưa có slot</span>
+              {% endfor %}
+            </td>
+            <td>{{ booking.total_amount|floatformat:0 }}đ</td>
+            <td>
+              <span class="status-badge status-badge--{{ booking.status|lower }}">{{ booking.get_status_display }}</span>
+            </td>
+            <td>
+              <div class="action-group">
+                <a class="btn btn--secondary" href="{% url 'bookings:owner_booking_detail' booking.pk %}">Chi tiết</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Phân trang booking">
+      {% if page_obj.has_previous %}
+        <a class="btn btn--secondary" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Trước</a>
+      {% endif %}
+      <span class="muted">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn--secondary" href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Sau</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="empty-state">
+    <h2>Chưa có booking</h2>
+    <p>Không tìm thấy booking nào phù hợp với bộ lọc hiện tại.</p>
+  </div>
+{% endif %}

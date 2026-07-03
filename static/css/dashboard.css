@@ -9,7 +9,7 @@
 
 /* Sidebar */
 .sidebar {
-    width: 250px;
+    width: var(--sidebar-width);
     background-color: var(--bg-surface);
     border-right: 1px solid var(--border-color);
     display: flex;
@@ -179,7 +179,7 @@
     position: fixed;
     top: 16px;
     left: 16px;
-    transform: translateX(250px);
+    transform: translateX(var(--sidebar-width));
     z-index: 55;
 }
 
@@ -200,7 +200,7 @@
     flex: 1;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .topbar__title { display: none; }
 }
 
@@ -445,7 +445,7 @@
 
 /* Content Area */
 .dashboard__content {
-    padding: 2rem;
+    padding: var(--content-padding);
     flex: 1;
     overflow-y: auto;
     display: flex;
@@ -453,7 +453,7 @@
     gap: 2rem;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .dashboard__content { padding: 1rem; }
 }
 
@@ -571,14 +571,14 @@
 /* ==========================================================================
    Responsive Desktop Layout (Permanent Sidebar)
    ========================================================================== */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .sidebar {
         transform: translateX(0) !important;
         box-shadow: none !important;
     }
     .sidebar-backdrop { display: none !important; }
     .sidebar__close-btn { display: none !important; }
-    .dashboard__main { margin-left: 250px; }
+    .dashboard__main { margin-left: var(--sidebar-width); }
     .topbar__toggle { display: none !important; }
 }
 

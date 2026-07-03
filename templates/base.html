@@ -28,6 +28,7 @@
     <!-- Base CSS -->
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
     {% block extra_css %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=1.0">
 </head>
 <body>
     <!-- Global SVG Definitions -->
@@ -76,6 +77,7 @@
         <script src="{% static 'js/chat_widget.js' %}?v=1.5"></script>
     {% endif %}
 
+    <script src="{% static 'js/responsive.js' %}?v=1.0"></script>
     {% block extra_js %}{% endblock %}
 
     <!-- Auto-dismiss toasts -->
