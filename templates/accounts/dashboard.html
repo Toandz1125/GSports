@@ -303,7 +303,8 @@
               .ad-kpi-row {
                 display: flex;
                 flex-wrap: nowrap;
-                gap: 0.5rem;
+                align-items: stretch;
+                gap: 0.75rem;
                 width: 100%;
                 margin-left: 0;
                 margin-right: 0;
@@ -311,9 +312,35 @@
               }
               .ad-kpi-col {
                 flex: 1 1 0;
+                width: auto;
                 min-width: 0;
                 padding-left: 0;
                 padding-right: 0;
+              }
+              @media (max-width: 1199.98px) {
+                .ad-kpi-row {
+                  flex-wrap: wrap;
+                  overflow-x: visible;
+                }
+                .ad-kpi-col {
+                  flex: 1 1 calc(25% - 0.75rem);
+                }
+              }
+              @media (max-width: 767.98px) {
+                .ad-kpi-row {
+                  flex-wrap: wrap;
+                }
+                .ad-kpi-col {
+                  flex: 1 1 calc(50% - 0.75rem);
+                }
+              }
+              @media (max-width: 575.98px) {
+                .ad-kpi-row {
+                  flex-wrap: wrap;
+                }
+                .ad-kpi-col {
+                  flex: 1 1 100%;
+                }
               }
               .ad-stat-icon {
                 width: 22px;
@@ -483,45 +510,6 @@
                   </div>
                 </div>
               </div>
-              <!-- Owners -->
-              <div class="ad-kpi-col">
-                <div class="ad-card-stat">
-                  <div class="ad-stat-top">
-                    <span class="ad-stat-icon ad-ic-owners">🏢</span>
-                  </div>
-                  <div class="ad-stat-copy">
-                    <div class="ad-stat-label">Chủ sân (Owners)</div>
-                    <div class="ad-stat-value">{{ total_owners }}</div>
-                    <div class="ad-stat-desc desc-purple">Đối tác hoạt động</div>
-                  </div>
-                </div>
-              </div>
-              <!-- Staffs -->
-              <div class="ad-kpi-col">
-                <div class="ad-card-stat">
-                  <div class="ad-stat-top">
-                    <span class="ad-stat-icon ad-ic-staffs">👔</span>
-                  </div>
-                  <div class="ad-stat-copy">
-                    <div class="ad-stat-label">Nhân viên</div>
-                    <div class="ad-stat-value">{{ total_staffs }}</div>
-                    <div class="ad-stat-desc desc-purple">Đang làm việc</div>
-                  </div>
-                </div>
-              </div>
-              <!-- Customers -->
-              <div class="ad-kpi-col">
-                <div class="ad-card-stat">
-                  <div class="ad-stat-top">
-                    <span class="ad-stat-icon ad-ic-custs">⚽</span>
-                  </div>
-                  <div class="ad-stat-copy">
-                    <div class="ad-stat-label">Khách hàng</div>
-                    <div class="ad-stat-value">{{ total_customers }}</div>
-                    <div class="ad-stat-desc desc-green">Người dùng hoạt động</div>
-                  </div>
-                </div>
-              </div>
               <!-- Venues -->
               <div class="ad-kpi-col">
                 <div class="ad-card-stat">
@@ -595,95 +583,9 @@
 
             <!-- 4. Administrative tables -->
             <div class="row g-3">
-              <!-- Owner Chờ xác minh -->
-              <div class="col-12 col-lg-6">
-                <div class="ad-panel-card">
-                  <div class="ad-panel-hdr">
-                    <span>📝 Yêu cầu xác minh Owner chờ duyệt</span>
-                    <span class="badge bg-danger rounded-pill">{{ pending_owners|length }}</span>
-                  </div>
-                  <div class="ad-panel-body table-responsive">
-                    <table class="ad-table table">
-                      <thead>
-                        <tr>
-                          <th>Thông tin đăng ký</th>
-                          <th>Tên doanh nghiệp</th>
-                          <th>Hành động</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for req in pending_owners %}
-                        <tr>
-                          <td>
-                            <strong>{{ req.first_name }} {{ req.last_name }}</strong><br>
-                            <span class="text-muted" style="font-size:0.75rem;">{{ req.email }} | {{ req.phone|default:"Chưa cung cấp" }}</span>
-                          </td>
-                          <td>{{ req.business_name }}</td>
-                          <td>
-                            <div class="d-flex gap-1">
-                              <form method="post" action="{% url 'accounts:admin_approve_owner' req.pk %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn-ad-sm btn-ad-approve">Duyệt</button>
-                              </form>
-                              <form method="post" action="{% url 'accounts:admin_reject_owner' req.pk %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn-ad-sm btn-ad-reject" onclick="return confirm('Bạn có chắc muốn từ chối yêu cầu này?')">Từ chối</button>
-                              </form>
-                            </div>
-                          </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="3" class="text-center text-muted py-4">Không có yêu cầu chờ duyệt nào.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Cơ sở chờ duyệt (Venue status=PENDING) -->
-              <div class="col-12 col-lg-6">
-                <div class="ad-panel-card">
-                  <div class="ad-panel-hdr">
-                    <span>🏟️ Danh sách cơ sở đang chờ duyệt</span>
-                    <span class="badge bg-warning text-dark rounded-pill">{{ pending_venues|length }}</span>
-                  </div>
-                  <div class="ad-panel-body table-responsive">
-                    <table class="ad-table table">
-                      <thead>
-                        <tr>
-                          <th>Tên cơ sở</th>
-                          <th>Địa chỉ</th>
-                          <th>Hành động</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for vn in pending_venues %}
-                        <tr>
-                          <td>
-                            <strong>{{ vn.name }}</strong><br>
-                            <span class="text-muted" style="font-size:0.75rem;">Chủ: {{ vn.owner.business_name }}</span>
-                          </td>
-                          <td>{{ vn.address }}</td>
-                          <td>
-                            <button class="btn-ad-sm btn-ad-approve" onclick="alert('Duyệt kích hoạt cơ sở thành công!')">Duyệt sân</button>
-                          </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="3" class="text-center text-muted py-4">Không có cơ sở nào cần phê duyệt.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
 
               <!-- Danh sách người dùng mới đăng ký -->
-              <div class="col-12 col-lg-6">
+              <div class="col-12">
                 <div class="ad-panel-card">
                   <div class="ad-panel-hdr">
                     <span>👤 Người dùng mới đăng ký</span>
@@ -725,47 +627,6 @@
                   </div>
                 </div>
               </div>
-
-              <!-- Báo cáo vi phạm (Mockup) -->
-              <div class="col-12 col-lg-6">
-                <div class="ad-panel-card">
-                  <div class="ad-panel-hdr">
-                    <span>⚠️ Danh sách báo cáo vi phạm cần xử lý</span>
-                    <span class="badge bg-danger rounded-pill">{{ violation_reports|length }}</span>
-                  </div>
-                  <div class="ad-panel-body table-responsive">
-                    <table class="ad-table table">
-                      <thead>
-                        <tr>
-                          <th>Người báo cáo</th>
-                          <th>Đối tượng báo cáo</th>
-                          <th>Lý do vi phạm</th>
-                          <th>Hành động</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for rep in violation_reports %}
-                        <tr id="rep-row-{{ rep.id }}">
-                          <td>{{ rep.reporter }}</td>
-                          <td>
-                            <span class="badge bg-secondary">{{ rep.target_type }}</span><br>
-                            <small class="fw-bold">{{ rep.target_name }}</small>
-                          </td>
-                          <td><span class="text-wrap">{{ rep.reason }}</span></td>
-                          <td>
-                            <div class="d-flex gap-1">
-                              <button class="btn-ad-sm btn-ad-approve" onclick="alert('Báo cáo đã được ghi nhận xử lý thành công!'); document.getElementById('rep-row-{{ rep.id }}').remove();">Xử lý</button>
-                              <button class="btn-ad-sm btn-ad-reject" onclick="document.getElementById('rep-row-{{ rep.id }}').remove();">Bỏ qua</button>
-                            </div>
-                          </td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
 
             <!-- ChartJS scripts -->
             <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -958,10 +819,11 @@
               /* Metrics card grid */
               /* Custom column class for OWNER: 10 cards per row */
               .kpi-col-10 {
-                flex: 0 0 10%;
-                max-width: 10%;
-                padding-left: 3px;
-                padding-right: 3px;
+                flex: 1 1 0;
+                max-width: none;
+                min-width: 0;
+                padding-left: 0;
+                padding-right: 0;
               }
 
               .ow-card-stat {
@@ -1152,33 +1014,7 @@
 
             <!-- 2. OWNER Metrics cards (10 Cards) -->
             <!-- 2. OWNER Metrics cards (10 Cards) -->
-            <div class="row g-2 mb-4" style="flex-wrap: nowrap;">
-              <!-- Doanh thu hôm nay -->
-              <div class="kpi-col-10">
-                <div class="ow-card-stat">
-                  <div class="ow-stat-top">
-                    <span class="ow-stat-icon ow-ic-today">💵</span>
-                  </div>
-                  <div class="ow-stat-copy">
-                    <div class="ow-stat-label">Thu hôm nay</div>
-                    <div class="ow-stat-value">{{ owner_rev_today|floatformat:0 }}đ</div>
-                    <div class="ow-stat-desc desc-green">so với hôm qua</div>
-                  </div>
-                </div>
-              </div>
-              <!-- Doanh thu tuần -->
-              <div class="kpi-col-10">
-                <div class="ow-card-stat">
-                  <div class="ow-stat-top">
-                    <span class="ow-stat-icon ow-ic-week">📅</span>
-                  </div>
-                  <div class="ow-stat-copy">
-                    <div class="ow-stat-label">Thu tuần này</div>
-                    <div class="ow-stat-value">{{ owner_rev_week|floatformat:0 }}đ</div>
-                    <div class="ow-stat-desc desc-blue">7 ngày gần đây</div>
-                  </div>
-                </div>
-              </div>
+            <div class="row g-2 mb-4" style="flex-wrap: nowrap; gap: 0.75rem;">
               <!-- Doanh thu tháng -->
               <div class="kpi-col-10">
                 <div class="ow-card-stat">
@@ -1228,19 +1064,6 @@
                     <div class="ow-stat-label">Booking tháng</div>
                     <div class="ow-stat-value">{{ owner_booking_month }}</div>
                     <div class="ow-stat-desc desc-green">Tháng này</div>
-                  </div>
-                </div>
-              </div>
-              <!-- Tỷ lệ lấp đầy -->
-              <div class="kpi-col-10">
-                <div class="ow-card-stat">
-                  <div class="ow-stat-top">
-                    <span class="ow-stat-icon ow-ic-occupy">⚡</span>
-                  </div>
-                  <div class="ow-stat-copy">
-                    <div class="ow-stat-label">Lấp đầy sân</div>
-                    <div class="ow-stat-value">{{ owner_occupancy_rate }}%</div>
-                    <div class="ow-stat-desc desc-orange">Hiệu suất</div>
                   </div>
                 </div>
               </div>
@@ -1346,97 +1169,6 @@
 
             <!-- 4. OWNER Tables Grid -->
             <div class="row g-3">
-              <!-- Thống kê chi tiết từng sân con -->
-              <div class="col-12 col-lg-6">
-                <div class="ow-panel-card">
-                  <div class="ow-panel-hdr">
-                    <span>📊 Thống kê hiệu suất hoạt động từng sân</span>
-                    <span class="badge bg-primary rounded-pill">{{ owner_fields_stats|length }} sân</span>
-                  </div>
-                  <div class="ow-panel-body table-responsive">
-                    <table class="ow-table table">
-                      <thead>
-                        <tr>
-                          <th>Tên sân</th>
-                          <th>Tổng giờ (tháng)</th>
-                          <th>Doanh thu</th>
-                          <th>Tỷ lệ sử dụng</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for stat in owner_fields_stats %}
-                        <tr>
-                          <td>
-                            <strong>{{ stat.name }}</strong><br>
-                            <small class="text-muted">{{ stat.venue_name }}</small>
-                          </td>
-                          <td>{{ stat.hours }}h</td>
-                          <td><strong>{{ stat.revenue|floatformat:0 }}đ</strong></td>
-                          <td>
-                            <div class="d-flex align-items-center gap-2">
-                              <span>{{ stat.use_rate }}%</span>
-                              <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
-                                <div class="progress-bar {% if stat.use_rate > 50 %}bg-success{% else %}bg-warning{% endif %}" role="progressbar" style="width: {{ stat.use_rate }}%"></div>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="4" class="text-center text-muted py-4">Chưa có thông tin thống kê sân.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Booking gần đây -->
-              <div class="col-12 col-lg-6">
-                <div class="ow-panel-card">
-                  <div class="ow-panel-hdr">
-                    <span>📅 Danh sách Booking gần đây</span>
-                  </div>
-                  <div class="ow-panel-body table-responsive">
-                    <table class="ow-table table">
-                      <thead>
-                        <tr>
-                          <th>Khách hàng</th>
-                          <th>Sân đặt / Ngày</th>
-                          <th>Tổng tiền</th>
-                          <th>Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for bk in owner_recent_bookings %}
-                        <tr>
-                          <td>
-                            <strong>{{ bk.user.first_name }} {{ bk.user.last_name }}</strong><br>
-                            <small class="text-muted">{{ bk.user.email }}</small>
-                          </td>
-                          <td>
-                            <strong>{{ bk.field.name }}</strong><br>
-                            <span class="text-muted" style="font-size: 0.75rem;">{{ bk.booking_date|date:"d/m/Y" }}</span>
-                          </td>
-                          <td><strong>{{ bk.total_price|floatformat:0 }}đ</strong></td>
-                          <td>
-                            <span class="ow-badge {% if bk.status == 'COMPLETED' or bk.status == 'PAID' %}ow-badge--completed{% elif bk.status == 'CANCELLED' %}ow-badge--cancelled{% else %}ow-badge--pending{% endif %}">
-                              {{ bk.get_status_display }}
-                            </span>
-                          </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="4" class="text-center text-muted py-4">Chưa có lượt đặt sân nào gần đây.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
               <!-- Đánh giá mới nhất -->
               <div class="col-12">
                 <div class="ow-panel-card">
@@ -1878,19 +1610,6 @@
                   </div>
                 </div>
               </div>
-              <!-- Khách đang chơi -->
-              <div class="sf-kpi-col">
-                <div class="sf-card-stat">
-                  <div class="sf-stat-top">
-                    <span class="sf-stat-icon sf-ic-playing">⚽</span>
-                  </div>
-                  <div class="sf-stat-copy">
-                    <div class="sf-stat-label">Khách đang chơi</div>
-                    <div class="sf-stat-value">{{ staff_playing_now }}</div>
-                    <div class="sf-stat-desc desc-blue">Theo thời gian thực</div>
-                  </div>
-                </div>
-              </div>
               <!-- Sân đang sử dụng -->
               <div class="sf-kpi-col">
                 <div class="sf-card-stat">
@@ -1930,30 +1649,6 @@
                   </div>
                 </div>
               </div>
-              <!-- Dịch vụ bán hôm nay -->
-              <div class="sf-kpi-col">
-                <div class="sf-card-stat">
-                  <div class="sf-stat-top">
-                    <span class="sf-stat-icon sf-ic-services">🥤</span>
-                  </div>
-                  <div class="sf-stat-copy">
-                    <div class="sf-stat-label">Dịch vụ bán hôm nay</div>
-                    <div class="sf-stat-value">{{ staff_services_sold }}</div>
-                    <div class="sf-stat-desc desc-purple">↑ 15% so với hôm qua</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. STAFF Timeline Chart -->
-            <div class="card border-0 shadow-sm mb-4" style="border-radius: 0.875rem;">
-              <div class="card-header bg-transparent border-0 pt-3 px-3">
-                <h6 class="mb-0 fw-bold">📉 Tần suất Booking đặt sân theo giờ trong ngày hôm nay</h6>
-              </div>
-              <div class="card-body p-3">
-                <canvas id="sfTimelineChart" height="90"></canvas>
-              </div>
-            </div>
 
             <!-- 4. STAFF Tables Grid (4 Tables) -->
             <div class="row g-3">
@@ -2442,19 +2137,6 @@
                   </div>
                 </div>
               </div>
-              <!-- Điểm tích lũy -->
-              <div class="cs-kpi-col">
-                <div class="cs-card-stat">
-                  <div class="cs-stat-top">
-                    <span class="cs-stat-icon cs-ic-points">🎁</span>
-                  </div>
-                  <div class="cs-stat-copy">
-                    <div class="cs-stat-label">Điểm tích lũy</div>
-                    <div class="cs-stat-value">{{ cust_loyalty_points }}</div>
-                    <div class="cs-stat-desc desc-orange">Đổi voucher quà tặng</div>
-                  </div>
-                </div>
-              </div>
               <!-- Số dư ví -->
               <div class="cs-kpi-col">
                 <div class="cs-card-stat">
@@ -2468,150 +2150,60 @@
                   </div>
                 </div>
               </div>
-              <!-- Voucher hiện có -->
-              <div class="cs-kpi-col">
-                <div class="cs-card-stat">
-                  <div class="cs-stat-top">
-                    <span class="cs-stat-icon cs-ic-voucher">🎟️</span>
-                  </div>
-                  <div class="cs-stat-copy">
-                    <div class="cs-stat-label">Voucher khả dụng</div>
-                    <div class="cs-stat-value">{{ cust_voucher_count }}</div>
-                    <div class="cs-stat-desc desc-purple">Mã giảm giá hiện có</div>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <!-- 3. CUSTOMER Charts & Vouchers Layout -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 align-items-stretch">
+              <!-- Danh sách booking sắp tới-->
+              <div class="col-12 col-xl-5">
+                <div class="cs-panel-card" style="height: 100%;">
+                  <div class="cs-panel-hdr">
+                    <span>📅 Danh sách Booking sắp tới</span>
+                    <span class="badge bg-teal rounded-pill">{{ cust_upcoming_bookings|length }} lượt</span>
+                  </div>
+                  <div class="cs-panel-body table-responsive">
+                    <table class="cs-table table">
+                      <thead>
+                        <tr>
+                          <th>Cơ sở</th>
+                          <th>Sân con</th>
+                          <th>Ngày đặt</th>
+                          <th>Giờ thuê</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for bk in cust_upcoming_bookings %}
+                        <tr>
+                          <td><strong>{{ bk.field.venue.name }}</strong></td>
+                          <td><strong>{{ bk.field.name }}</strong></td>
+                          <td><strong>{{ bk.booking_date|date:"d/m/Y" }}</strong></td>
+                          <td><small class="text-muted">{{ bk.slots.first.start_time|time:"H:i" }} - {{ bk.slots.first.end_time|time:"H:i" }}</small></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                          <td colspan="4" class="text-center text-muted py-4">Bạn chưa có lịch đặt sân sắp tới.</td>
+                        </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
               <!-- Biểu đồ số giờ chơi theo tháng -->
-              <div class="col-12 col-xl-8">
+              <div class="col-12 col-xl-7">
                 <div class="card border-0 shadow-sm" style="border-radius: 0.875rem; height: 100%;">
                   <div class="card-header bg-transparent border-0 pt-3 px-3">
                     <h6 class="mb-0 fw-bold">📉 Biểu đồ phân tích tổng số giờ thuê sân theo tháng</h6>
                   </div>
                   <div class="card-body p-3">
-                    <canvas id="csHoursChart" height="110"></canvas>
+                    <canvas id="csHoursChart" height="140"></canvas>
                   </div>
                 </div>
               </div>
-              <!-- Voucher khả dụng -->
-              <div class="col-12 col-xl-4">
-                <div class="card border-0 shadow-sm" style="border-radius: 0.875rem; height: 100%;">
-                  <div class="card-header bg-transparent border-0 pt-3 px-3">
-                    <h6 class="mb-0 fw-bold">🎟️ Voucher khuyến mãi hệ thống</h6>
-                  </div>
-                  <div class="card-body p-3 d-flex flex-column justify-content-start">
-                    {% for promo in cust_vouchers %}
-                    <div class="cs-voucher-card">
-                      <div>
-                        <span class="cs-voucher-code">{{ promo.code }}</span>
-                        <div class="mt-1" style="font-size: 0.75rem; color: #64748b;">
-                          Giảm {{ promo.discount_value|floatformat:0 }}{% if promo.discount_type == 'PERCENTAGE' %}%{% else %}đ{% endif %}
-                        </div>
-                      </div>
-                      <button class="btn btn-sm btn-outline-primary" style="font-size: 0.72rem; padding: 0.25rem 0.50rem;" onclick="navigator.clipboard.writeText('{{ promo.code }}'); alert('Đã copy mã: {{ promo.code }}')">Copy</button>
-                    </div>
-                    {% empty %}
-                    <div class="text-center text-muted py-4">Hiện tại không có mã khuyến mãi khả dụng nào.</div>
-                    {% endfor %}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 4. CUSTOMER Tables Grid -->
-            <div class="row g-3">
-              <!-- Lịch sử đặt sân gần đây (Full-width for better spacing of 5 columns) -->
-              <div class="col-12">
-                <div class="cs-panel-card">
-                  <div class="cs-panel-hdr">
-                    <span>📅 Lịch sử đặt sân gần đây</span>
-                  </div>
-                  <div class="cs-panel-body table-responsive">
-                    <table class="cs-table table">
-                      <thead>
-                        <tr>
-                          <th>Sân con / Cơ sở</th>
-                          <th>Ngày đặt</th>
-                          <th>Giờ thuê</th>
-                          <th>Giá trị</th>
-                          <th>Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for bk in cust_bookings_history %}
-                        <tr>
-                          <td>
-                            <strong>{{ bk.field.name }}</strong><br>
-                            <small class="text-muted">{{ bk.field.venue.name }}</small>
-                          </td>
-                          <td>{{ bk.booking_date|date:"d/m/Y" }}</td>
-                          <td>{{ bk.slots.first.start_time|time:"H:i" }} - {{ bk.slots.first.end_time|time:"H:i" }}</td>
-                          <td><strong>{{ bk.total_amount|floatformat:0 }}đ</strong></td>
-                          <td>
-                            <span class="cs-badge {% if bk.status == 'COMPLETED' or bk.status == 'PAID' %}cs-badge--completed{% elif bk.status == 'CANCELLED' %}cs-badge--cancelled{% else %}cs-badge--pending{% endif %}">
-                              {{ bk.get_status_display }}
-                            </span>
-                          </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="5" class="text-center text-muted py-4">Bạn chưa thực hiện lượt đặt sân nào.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Lịch sử giao dịch ví -->
-              <div class="col-12 col-lg-6">
-                <div class="cs-panel-card">
-                  <div class="cs-panel-hdr">
-                    <span>💳 Lịch sử giao dịch ví điện tử</span>
-                  </div>
-                  <div class="cs-panel-body table-responsive">
-                    <table class="cs-table table">
-                      <thead>
-                        <tr>
-                          <th>Loại giao dịch</th>
-                          <th>Số tiền</th>
-                          <th>Hình thức</th>
-                          <th>Thời gian</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for tx in cust_transactions_history %}
-                        <tr>
-                          <td>
-                            <strong>{{ tx.get_transaction_type_display }}</strong><br>
-                            <small class="text-muted">{{ tx.description|default:"Giao dịch hệ thống" }}</small>
-                          </td>
-                          <td>
-                            <span class="{% if tx.transaction_type == 'CREDIT' %}cs-tx-credit{% else %}cs-tx-debit{% endif %}">
-                              {% if tx.transaction_type == 'CREDIT' %}+{% else %}-{% endif %}{{ tx.final_amount|floatformat:0 }}đ
-                            </span>
-                          </td>
-                          <td>{{ tx.get_reference_type_display }}</td>
-                          <td><small class="text-muted">{{ tx.created_at|date:"d/m/Y H:i" }}</small></td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                          <td colspan="4" class="text-center text-muted py-4">Chưa có giao dịch phát sinh nào.</td>
-                        </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
+              
               <!-- Đánh giá đã gửi -->
-              <div class="col-12 col-lg-6">
-                <div class="cs-panel-card">
+              <div class="col-12 col-xl-5">
+                <div class="cs-panel-card" style="height: 100%;">
                   <div class="cs-panel-hdr">
                     <span>💬 Đánh giá nhận xét của bạn đã gửi</span>
                   </div>
