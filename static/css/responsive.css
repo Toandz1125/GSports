@@ -1,0 +1,665 @@
+/* ==========================================================================
+   GSports responsive layer
+   Breakpoints: mobile <= 767px, tablet 768-1023px, desktop >= 1024px.
+   ========================================================================== */
+
+:root {
+    --sidebar-width: 250px;
+    --content-padding: 2rem;
+    --card-radius: var(--radius-lg);
+    --mobile-header-height: 64px;
+}
+
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+}
+
+img,
+video {
+    height: auto;
+}
+
+.dashboard,
+.dashboard__main,
+.dashboard__content,
+.topbar,
+.topbar__controls,
+.card,
+.booking-panel,
+.venue-card,
+.profile-card,
+.history-card,
+.wallet-panel,
+.wallet-summary {
+    min-width: 0;
+}
+
+.dashboard__content {
+    padding: var(--content-padding);
+}
+
+/* Sidebar drawer state shared by responsive.js and the legacy dashboard classes. */
+[data-sidebar-overlay][hidden] {
+    display: none !important;
+}
+
+.sidebar {
+    width: min(var(--sidebar-width), calc(100vw - 48px));
+    max-width: 320px;
+}
+
+body.sidebar-open .sidebar,
+.sidebar.sidebar--open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-xl);
+}
+
+body.sidebar-open [data-sidebar-overlay],
+.sidebar-backdrop.sidebar-backdrop--show {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (max-width: 1023px) {
+    :root {
+        --content-padding: 1.5rem;
+    }
+
+    .sidebar {
+        transform: translateX(-100%) !important;
+    }
+
+    body.sidebar-open {
+        overflow-y: hidden;
+    }
+
+    body.sidebar-open .sidebar {
+        transform: translateX(0) !important;
+    }
+
+    .dashboard__main {
+        margin-left: 0 !important;
+        width: 100%;
+    }
+
+    .topbar__toggle {
+        display: inline-flex !important;
+    }
+}
+
+@media (min-width: 1024px) {
+    .sidebar {
+        width: var(--sidebar-width);
+        max-width: none;
+        transform: translateX(0) !important;
+        box-shadow: none !important;
+    }
+
+    .dashboard__main {
+        margin-left: var(--sidebar-width) !important;
+    }
+
+    .topbar__toggle {
+        display: none !important;
+    }
+
+    [data-sidebar-overlay],
+    .sidebar-backdrop {
+        display: none !important;
+    }
+
+    body.sidebar-open {
+        overflow-y: auto;
+    }
+}
+
+/* Tables: only the table region scrolls horizontally. */
+.table-responsive,
+.booking-table-wrap.table-responsive,
+.wallet-table-wrap.table-responsive,
+.fields-table-wrapper.table-responsive,
+.request-table-wrap.table-responsive,
+.owner-venue-table-wrap.table-responsive,
+.ofl-table-wrapper.table-responsive,
+.prl-table-wrapper.table-responsive,
+.owner-promo-table-wrap.table-responsive,
+.fm-pricing-table-wrap.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+:is(
+    .ad-table,
+    .ow-table,
+    .sf-table,
+    .cs-table,
+    .admin-table,
+    .staff-table,
+    .history-table,
+    .booking-table,
+    .wallet-history,
+    .owner-venue-table,
+    .ofl-table,
+    .prl-table,
+    .fields-table,
+    .request-table,
+    .owner-promo-table,
+    .fm-pricing-table,
+    .data-table,
+    .management-table
+) {
+    min-width: 760px;
+}
+
+.request-table,
+.owner-promo-table {
+    min-width: 920px;
+}
+
+.service-table {
+    min-width: 360px;
+}
+
+/* Common action groups. */
+.action-group,
+.button-group,
+.balance-actions,
+.booking-actions,
+.booking-detail-actions,
+.booking-result__actions,
+.checkout-actions,
+.edit-profile-card__actions,
+.field-form-actions,
+.field-request__actions,
+.fm-actions,
+.fm-service-card__actions,
+.modal__footer,
+.confirm-modal-footer,
+.modal-footer,
+.owner-venue-actions,
+.owner-promo-actions,
+.prl-actions,
+.field-actions,
+.svc-card__actions,
+.svc-form-actions,
+.venue-form-actions,
+.request-actions,
+.success-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.booking-action-cancel-form,
+.owner-promo-actions form,
+.owner-venue-actions form,
+.prl-actions form,
+.fm-service-card__actions form,
+.svc-card__actions form,
+.checkout-actions form,
+.booking-detail-actions form {
+    margin: 0;
+}
+
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
+textarea {
+    resize: vertical;
+}
+
+/* Modals and popups. */
+.modal,
+.confirm-modal,
+.wallet-modal {
+    padding: 1rem;
+}
+
+.modal__content,
+.confirm-modal-card,
+.wallet-modal__dialog,
+.modal-content {
+    width: min(480px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+}
+
+.wallet-modal__body,
+.modal-body,
+.confirm-modal-body {
+    max-height: calc(100dvh - 180px);
+    overflow-y: auto;
+}
+
+/* Dashboard KPI rows use custom inline blocks; make them wrap by viewport. */
+.dashboard__content [class*="-kpi-row"] {
+    display: flex;
+    flex-wrap: wrap !important;
+    gap: 0.75rem;
+    overflow-x: visible !important;
+}
+
+.dashboard__content [class*="-kpi-col"] {
+    flex: 1 1 calc(25% - 0.75rem) !important;
+    max-width: calc(25% - 0.75rem) !important;
+    min-width: 180px;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+/* Tablet */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .venues-grid,
+    .svc-grid,
+    .service-public-grid,
+    .fm-services-grid,
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .booking-layout,
+    .checkout-grid,
+    .booking-detail-grid,
+    .venue-info-grid,
+    .reviews-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .booking-filter {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .slot-grid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
+    }
+
+    .row > .col-md-4,
+    .row > .col-lg-3,
+    .row > .col-lg-4,
+    .row > .col-lg-6,
+    .row > .col-xl-4,
+    .row > .col-xl-6 {
+        flex: 0 0 50% !important;
+        max-width: 50% !important;
+    }
+
+    .row > .col-lg-8,
+    .row > .col-xl-8,
+    .row > .col-lg-12 {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+
+    .dashboard__content [class*="-kpi-col"] {
+        flex-basis: calc(50% - 0.75rem) !important;
+        max-width: calc(50% - 0.75rem) !important;
+    }
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+    :root {
+        --content-padding: 1rem;
+        --card-radius: var(--radius-md);
+    }
+
+    .topbar {
+        min-height: var(--mobile-header-height);
+        height: auto;
+        padding: 0.65rem 0.9rem;
+    }
+
+    .topbar__title,
+    .topbar__username {
+        display: none !important;
+    }
+
+    .topbar__controls {
+        margin-left: auto;
+        gap: 0.35rem;
+    }
+
+    .topbar__user {
+        padding: 0.35rem;
+    }
+
+    .theme-panel {
+        width: min(280px, calc(100vw - 24px));
+        right: -0.4rem;
+    }
+
+    .toast-container {
+        top: 0.75rem;
+        right: 0.75rem;
+        left: 0.75rem;
+    }
+
+    .toast {
+        min-width: 0;
+        max-width: none;
+        width: 100%;
+    }
+
+    .dashboard__content {
+        gap: 1rem;
+    }
+
+    .btn,
+    .booking-action-link,
+    .btn-clear-filter,
+    .live-filter-clear {
+        min-height: 44px;
+    }
+
+    .auth-page {
+        padding: 1rem;
+        align-items: flex-start;
+    }
+
+    .auth-card {
+        padding: 1.5rem 1rem;
+        border-radius: var(--card-radius);
+    }
+
+    .auth-bg__shape {
+        transform: scale(0.65);
+    }
+
+    .welcome-banner,
+    .booking-panel,
+    .checkout-panel,
+    .booking-detail-card,
+    .venue-info-card,
+    .fields-section,
+    .reviews-section,
+    .review-form-card,
+    .fm-card,
+    .field-request__card,
+    .field-form-card,
+    .venue-form-card,
+    .request-card,
+    .request-filter,
+    .request-section,
+    .svc-form-card,
+    .wallet-summary,
+    .wallet-panel,
+    .balance-card,
+    .transaction-section,
+    .checkout-container,
+    .success-container,
+    .danger-zone-card,
+    .profile-card,
+    .history-card,
+    .edit-profile-card {
+        padding: 1rem !important;
+        border-radius: var(--card-radius);
+    }
+
+    .venues-grid,
+    .svc-grid,
+    .service-public-grid,
+    .fm-services-grid,
+    .stats-grid,
+    .booking-filter,
+    .booking-layout,
+    .checkout-grid,
+    .booking-detail-grid,
+    .booking-info-list,
+    .venue-info-grid,
+    .reviews-grid,
+    .form-grid,
+    .price-rule-grid,
+    .owner-promo-filter__grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .venues-grid {
+        gap: 1rem;
+    }
+
+    .venue-card__body,
+    .venue-card__footer {
+        padding: 1rem;
+    }
+
+    .venue-card__header,
+    .venue-card__footer,
+    .detail-header,
+    .detail-header__actions,
+    .venues-header,
+    .svc-header,
+    .owner-venue-header,
+    .ofl-header,
+    .prl-header,
+    .request-page__head,
+    .booking-create__header,
+    .booking-header-row,
+    .booking-list__header,
+    .booking-detail__header,
+    .checkout-header,
+    .wallet-panel__header,
+    .staff-header-row,
+    .admin-header-row {
+        align-items: stretch !important;
+    }
+
+    .detail-header__actions,
+    .venues-header > div:last-child,
+    .svc-header > a,
+    .owner-venue-header > a,
+    .ofl-header > a,
+    .prl-header > a,
+    .booking-create__header > a,
+    .booking-list__header > a,
+    .booking-detail__header > a,
+    .checkout-header > a,
+    .staff-header-row > a,
+    .admin-header-row > a {
+        width: 100%;
+    }
+
+    .detail-header__actions .btn,
+    .venues-header .btn,
+    .svc-header .btn,
+    .owner-venue-header .btn,
+    .ofl-header .btn,
+    .prl-header .btn,
+    .booking-create__header .btn,
+    .booking-list__header .btn,
+    .booking-detail__header .btn,
+    .checkout-header .btn,
+    .staff-header-row .btn,
+    .admin-header-row .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .slot-toolbar,
+    .slot-toolbar__actions {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .slot-toolbar__actions .btn,
+    .slot-toolbar__actions .slot-toolbar__count {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .slot-grid {
+        grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)) !important;
+        gap: 0.6rem;
+    }
+
+    .slot-card {
+        padding: 0.75rem;
+        min-height: 126px;
+    }
+
+    .booking-estimate__row,
+    .checkout-row,
+    .checkout-total,
+    .booking-service-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .checkout-row strong,
+    .booking-estimate__row span:last-child {
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .live-filter-bar,
+    .filter-bar,
+    .request-filter,
+    .fm-pricing-controls {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 1rem !important;
+    }
+
+    .live-filter-group,
+    .filter-group,
+    .filter-field,
+    .fm-pricing-controls .form-group {
+        flex: 1 1 auto;
+        min-width: 0 !important;
+        width: 100%;
+    }
+
+    .live-filter-actions,
+    .filter-bar > button,
+    .request-filter > .btn,
+    .btn-clear-filter {
+        width: 100%;
+    }
+
+    input,
+    select,
+    textarea,
+    .booking-input,
+    .filter-input,
+    .live-filter-input,
+    .live-filter-select,
+    .reject-input {
+        width: 100% !important;
+    }
+
+    .booking-actions,
+    .balance-actions,
+    .booking-detail-actions,
+    .checkout-actions,
+    .edit-profile-card__actions,
+    .field-form-actions,
+    .field-request__actions,
+    .fm-actions,
+    .modal__footer,
+    .confirm-modal-footer,
+    .wallet-modal__footer,
+    .modal-footer,
+    .svc-form-actions,
+    .venue-form-actions {
+        justify-content: stretch !important;
+    }
+
+    .booking-actions > *,
+    .balance-actions > *,
+    .booking-detail-actions > *,
+    .booking-detail-actions form,
+    .checkout-actions > *,
+    .checkout-actions form,
+    .edit-profile-card__actions > *,
+    .field-form-actions > *,
+    .field-request__actions > *,
+    .fm-actions > *,
+    .modal__footer > *,
+    .confirm-modal-footer > *,
+    .wallet-modal__footer > *,
+    .modal-footer > *,
+    .svc-form-actions > *,
+    .venue-form-actions > * {
+        flex: 1 1 100%;
+    }
+
+    .booking-actions .btn,
+    .balance-actions .btn,
+    .balance-actions button,
+    .booking-actions .booking-action-link,
+    .booking-detail-actions .btn,
+    .checkout-actions .btn,
+    .edit-profile-card__actions .btn,
+    .field-form-actions .btn,
+    .field-request__actions .btn,
+    .fm-actions .btn,
+    .modal__footer .btn,
+    .confirm-modal-footer .btn,
+    .wallet-modal__footer .btn,
+    .svc-form-actions .btn,
+    .venue-form-actions .btn {
+        width: 100%;
+    }
+
+    .dashboard__content [class*="-kpi-col"],
+    .row > * {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+
+    .dashboard__content canvas {
+        min-height: 180px;
+    }
+
+    .table-responsive {
+        border-radius: var(--radius-md);
+    }
+
+    .profile-detail-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .profile-detail-value {
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .review-item {
+        gap: 0.75rem;
+    }
+
+    .rating-stars-input {
+        justify-content: center;
+    }
+
+    .reject-form {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .slot-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .theme-mode-group {
+        grid-template-columns: 1fr;
+    }
+
+    .theme-accent-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .quick-amounts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

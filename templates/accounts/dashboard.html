@@ -30,17 +30,17 @@
 {% endif %}
 
 <!-- Sidebar Backdrop -->
-<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<div class="sidebar-backdrop" id="sidebar-backdrop" data-sidebar-overlay hidden aria-hidden="true"></div>
 
 <div class="dashboard">
     <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" data-sidebar>
         <div class="sidebar__header">
             <a href="{% url 'accounts:dashboard' %}" class="sidebar__logo">
                 <span class="sidebar__logo-icon">⚽</span>
                 <span class="sidebar__logo-text">GSports</span>
             </a>
-            <button class="sidebar__close-btn" id="sidebar-close-btn" aria-label="Close menu">&times;</button>
+            <button class="sidebar__close-btn" id="sidebar-close-btn" data-sidebar-close aria-label="Đóng menu">&times;</button>
         </div>
 
         <nav class="sidebar__nav">
@@ -140,7 +140,7 @@
     <main class="dashboard__main">
         <!-- Top bar -->
         <header class="topbar">
-            <button class="topbar__toggle" id="sidebar-toggle" aria-label="Toggle menu">
+            <button class="topbar__toggle" id="sidebar-toggle" data-sidebar-toggle aria-label="Mở menu" aria-expanded="false" aria-controls="sidebar">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
             </button>
             <h2 class="topbar__title">{{ page_title|default:"Dashboard" }}</h2>
@@ -2752,18 +2752,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const closeBtn  = document.getElementById('sidebar-close-btn');
     const backdrop  = document.getElementById('sidebar-backdrop');
 
-    function openSidebar()  { sidebar.classList.add('sidebar--open');    backdrop.classList.add('sidebar-backdrop--show'); }
-    function closeSidebar() { sidebar.classList.remove('sidebar--open'); backdrop.classList.remove('sidebar-backdrop--show'); }
+    if (!window.GSportsResponsiveSidebar) {
+        function openSidebar()  { sidebar.classList.add('sidebar--open');    backdrop.classList.add('sidebar-backdrop--show'); }
+        function closeSidebar() { sidebar.classList.remove('sidebar--open'); backdrop.classList.remove('sidebar-backdrop--show'); }
 
-    if (toggleBtn) toggleBtn.addEventListener('click', function (e) { e.stopPropagation(); sidebar.classList.contains('sidebar--open') ? closeSidebar() : openSidebar(); });
-    if (closeBtn)  closeBtn.addEventListener('click', closeSidebar);
-    if (backdrop)  backdrop.addEventListener('click', closeSidebar);
+        if (toggleBtn) toggleBtn.addEventListener('click', function (e) { e.stopPropagation(); sidebar.classList.contains('sidebar--open') ? closeSidebar() : openSidebar(); });
+        if (closeBtn)  closeBtn.addEventListener('click', closeSidebar);
+        if (backdrop)  backdrop.addEventListener('click', closeSidebar);
 
-    document.addEventListener('click', function (e) {
-        if (sidebar.classList.contains('sidebar--open')) {
-            if (!sidebar.contains(e.target) && !(toggleBtn && toggleBtn.contains(e.target))) closeSidebar();
-        }
-    });
+        document.addEventListener('click', function (e) {
+            if (sidebar.classList.contains('sidebar--open')) {
+                if (!sidebar.contains(e.target) && !(toggleBtn && toggleBtn.contains(e.target))) closeSidebar();
+            }
+        });
+    }
 
 
     /* ── Theme Engine ── */

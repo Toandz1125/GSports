@@ -1,0 +1,214 @@
+/* Shared styles for custom management pages that already load css/gsports.css. */
+
+.page-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.page-heading h1 {
+    color: var(--text-main);
+    font-size: 1.75rem;
+    font-weight: 800;
+    margin: 0;
+}
+
+.eyebrow {
+    color: var(--primary-600);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    margin: 0 0 0.35rem;
+    text-transform: uppercase;
+}
+
+.muted {
+    color: var(--text-muted);
+}
+
+.topbar-actions,
+.filter-actions,
+.approval-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.filter-bar {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    align-items: flex-end;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.filter-field {
+    display: flex;
+    flex: 1 1 180px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.filter-field label {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.filter-field input,
+.filter-field select,
+.search-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--input-bg);
+    color: var(--input-text);
+    padding: 0.65rem 0.8rem;
+    font-size: 0.875rem;
+}
+
+.filter-field input:focus,
+.filter-field select:focus,
+.search-input:focus {
+    outline: none;
+    border-color: var(--primary-500);
+    box-shadow: 0 0 0 3px var(--primary-100);
+}
+
+.table-wrap {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+}
+
+.data-table,
+.management-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--text-main);
+    font-size: 0.875rem;
+    min-width: 780px;
+}
+
+.data-table th,
+.data-table td,
+.management-table th,
+.management-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    vertical-align: top;
+}
+
+.data-table th,
+.management-table th {
+    color: var(--text-muted);
+    background: var(--bg-main);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-full);
+    padding: 0.18rem 0.6rem;
+    background: var(--primary-50);
+    color: var(--primary-600);
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.detail-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.detail-card h2 {
+    color: var(--text-main);
+    font-size: 1rem;
+    font-weight: 800;
+    margin: 0 0 1rem;
+}
+
+.detail-card dl {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 0.75rem 1rem;
+    margin: 0;
+}
+
+.detail-card dt {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.detail-card dd {
+    color: var(--text-main);
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+@media (max-width: 767px) {
+    .page-heading,
+    .topbar-actions,
+    .filter-actions {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .page-heading > *,
+    .topbar-actions > *,
+    .filter-actions > *,
+    .approval-actions > * {
+        width: 100%;
+    }
+
+    .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 1rem;
+    }
+
+    .detail-card {
+        padding: 1rem;
+    }
+
+    .detail-card dl {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+}
