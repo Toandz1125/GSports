@@ -583,7 +583,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
             # 2. Booking sắp tới và đã hoàn thành
             user_bookings = Booking.objects.filter(booking_package__user=user)
-            context['cust_upcoming_count'] = user_bookings.filter(booking_date__gte=today).exclude(status='CANCELLED').count()
+            current_time = timezone.localtime().time()
+            upcoming_bookings = user_bookings.filter(
+                booking_date=today,
+                slots__start_time__gt=current_time,
+                status__in=[Booking.PENDING, Booking.PAID],
+            ).select_related('field__venue').order_by('booking_date', 'slots__start_time').distinct()
+            context['cust_upcoming_bookings'] = upcoming_bookings[:10]
+            context['cust_upcoming_count'] = upcoming_bookings.count()
             context['cust_completed_count'] = user_bookings.filter(status__in=['COMPLETED', 'PAID']).count()
 
             # 3. Tổng giờ chơi trong tháng hiện tại
