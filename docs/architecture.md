@@ -13,7 +13,7 @@ GSports/
 │
 ├── config/                    # Thư mục cấu hình chính của toàn bộ dự án
 │   ├── __init__.py
-│   ├── settings.py            # Thiết lập dự án (DB SQL Server, Apps, Middleware, Múi giờ, Ngôn ngữ)
+│   ├── settings.py            # Thiết lập dự án (DB PostgreSQL, Apps, Middleware, Múi giờ, Ngôn ngữ)
 │   ├── urls.py                # Định tuyến URL tổng
 │   └── wsgi.py / asgi.py      # Cấu hình Web Server (hỗ trợ ASGI cho realtime chat)
 │
@@ -79,8 +79,9 @@ Dự án áp dụng mô hình phân tách ứng dụngdụng. Dưới đây là 
 Dự án GSports có các thiết lập đặc thù nhằm đảm bảo hoạt động tối ưu tại môi trường Việt Nam:
 
 1. **Cơ sở dữ liệu (Database):**
-   - Sử dụng **Microsoft SQL Server** (`mssql` engine).
-   - Module kết nối: `mssql-django` và `ODBC Driver 18`.
+   - Sử dụng **PostgreSQL** (`django.db.backends.postgresql`), trên cloud là CMC RDS PostgreSQL.
+   - Module kết nối: `psycopg` (v3). Thông tin kết nối đọc từ biến môi trường `DB_*` (xem `.env.example`).
+   - Unit test dùng SQLite (`python manage.py test`).
 
 2. **Custom User Model:**
    - Sử dụng `AUTH_USER_MODEL = 'accounts.User'` thay vì User mặc định của Django.

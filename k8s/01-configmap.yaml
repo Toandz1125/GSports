@@ -1,0 +1,21 @@
+# Cấu hình không nhạy cảm. Giá trị nhạy cảm nằm trong Secret gsports-secret (02-secret.example.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gsports-config
+  namespace: gsports
+data:
+  DEBUG: "False"
+  ALLOWED_HOSTS: "gsports.example.com"            # TODO: domain thật
+  CSRF_TRUSTED_ORIGINS: "https://gsports.example.com"
+  SECURE_COOKIES: "True"
+  DB_NAME: "gsports"
+  DB_HOST: "10.0.4.10"                            # TODO: endpoint CMC RDS PostgreSQL
+  DB_PORT: "5432"
+  DB_SSLMODE: "prefer"
+  DB_CONN_MAX_AGE: "60"
+  USE_S3_MEDIA: "False"                           # True sau khi có bucket CMC Object Storage
+  S3_BUCKET: ""
+  S3_ENDPOINT_URL: ""
+  S3_REGION: ""
+  LOG_LEVEL: "INFO"

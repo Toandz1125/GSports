@@ -11,30 +11,41 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 from pathlib import Path
-import pyodbc
-pyodbc.pooling = False
 
 import sys
 import asyncio
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
+# Mọi giá trị môi trường đọc từ biến môi trường hoặc file .env (xem .env.example).
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-4yn-80ko(=m#(400v2f-uy7u5*@bk-p9pvmv^-o$(t1zgv_5s!'
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = []
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = config('SECRET_KEY', default='')
+if not SECRET_KEY:
+    if DEBUG or 'test' in sys.argv:
+        SECRET_KEY = 'django-insecure-local-dev-only'
+    else:
+        raise ImproperlyConfigured('SECRET_KEY must be set when DEBUG is False.')
+
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
+
+# TLS kết thúc ở ingress-nginx; Django nhận HTTP kèm X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_SECURE = config('SECURE_COOKIES', default=not DEBUG, cast=bool)
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
 
 # Application definition
@@ -62,6 +73,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Đứng đầu để probe của Kubernetes (Host = IP pod) không bị chặn bởi ALLOWED_HOSTS.
+    'apps.core.health.HealthCheckMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -93,8 +106,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-import sys
-
 if 'test' in sys.argv:
     DATABASES = {
         'default': {
@@ -105,15 +116,17 @@ if 'test' in sys.argv:
 else:
     DATABASES = {
         'default': {
-            'ENGINE': 'mssql',
-            'NAME': 'GSportsDB',
-            'HOST': 'np:.',
-            'USER': '',
-            'PASSWORD': '',
-            'CONN_MAX_AGE': 60,
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': config('DB_NAME', default='gsports'),
+            'USER': config('DB_USER', default='gsports'),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default='localhost'),
+            'PORT': config('DB_PORT', default='5432'),
+            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {
-                'driver': 'ODBC Driver 18 for SQL Server',
-                'extra_params': 'Trusted_Connection=yes;TrustServerCertificate=yes;Encrypt=no',
+                # 'require' khi kết nối tới CMC RDS nếu RDS bật TLS.
+                'sslmode': config('DB_SSLMODE', default='prefer'),
             },
         }
     }
@@ -174,13 +187,27 @@ STORAGES = {
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Khi chạy nhiều pod, ảnh upload phải nằm trên Object Storage (S3-compatible),
+# nếu không mỗi pod chỉ thấy file của chính nó.
+if config('USE_S3_MEDIA', default=False, cast=bool):
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': config('S3_BUCKET'),
+            'endpoint_url': config('S3_ENDPOINT_URL'),
+            'access_key': config('S3_ACCESS_KEY'),
+            'secret_key': config('S3_SECRET_KEY'),
+            'region_name': config('S3_REGION', default=None),
+            'default_acl': None,
+            'querystring_auth': True,
+            'file_overwrite': False,
+        },
+    }
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-# Avoid stale ODBC pooled connections during local development/server reloads.
-DATABASE_CONNECTION_POOLING = False
 
 
 # Authentication redirects
@@ -192,9 +219,28 @@ LOGOUT_REDIRECT_URL = 'accounts:login'
 # ASGI — Django Channels
 ASGI_APPLICATION = 'config.asgi.application'
 
-# Channel Layers (Development — InMemory)
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels.layers.InMemoryChannelLayer',
-    },
+# Channel Layers: Redis khi có REDIS_URL (bắt buộc khi chạy >= 2 pod),
+# InMemory chỉ dùng cho dev một process.
+REDIS_URL = config('REDIS_URL', default='')
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {'hosts': [REDIS_URL]},
+        },
+    }
+else:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+        },
+    }
+
+
+# Logging ra stdout để Kubernetes/CMC Monitoring thu thập.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': config('LOG_LEVEL', default='INFO')},
 }

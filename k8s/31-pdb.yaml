@@ -1,0 +1,12 @@
+# Giữ ít nhất 1 pod khi drain/tắt node (test worker failure, nâng cấp node).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gsports-web
+  namespace: gsports
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gsports
+      app.kubernetes.io/component: web

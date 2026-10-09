@@ -1,0 +1,31 @@
+# Yêu cầu ingress-nginx đã cài, Service của nó type LoadBalancer PRIVATE (annotation theo tài liệu CMC),
+# NodePort cố định 30080/30443. TLS secret gsports-tls: cert-manager hoặc tạo tay.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gsports-web
+  namespace: gsports
+  annotations:
+    # WebSocket chat: giữ kết nối lâu, mặc định 60s sẽ cắt.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # Ảnh upload (avatar, ảnh sân).
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - gsports.example.com            # TODO: domain thật
+      secretName: gsports-tls
+  rules:
+    - host: gsports.example.com          # TODO: domain thật
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gsports-web
+                port:
+                  name: http

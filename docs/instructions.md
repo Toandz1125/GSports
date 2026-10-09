@@ -1,6 +1,6 @@
 # Hướng dẫn Cài đặt & Vận hành (Windows, PowerShell)
 
-Tài liệu này hướng dẫn cách thiết lập và chạy hệ thống **GSports** trên môi trường máy tính nội bộ (Local) sử dụng Windows và PowerShell.
+Tài liệu này hướng dẫn cách thiết lập và chạy hệ thống **GSports** trên môi trường máy tính nội bộ (Local) sử dụng Windows và PowerShell. Triển khai lên Kubernetes (CMC CKE) xem [`k8s/README.md`](../k8s/README.md).
 
 ---
 
@@ -8,8 +8,10 @@ Tài liệu này hướng dẫn cách thiết lập và chạy hệ thống **GS
 
 - **Python 3.12** (Khuyến nghị: Bản 3.12 hỗ trợ tốt thư viện `Pillow` trên Windows mà không cần biên dịch lại mã nguồn C).
 - **Git** (Dùng để tải mã nguồn dự án).
-- **Microsoft SQL Server** (Bản Developer hoặc Express) đang chạy trên máy (`localhost` hoặc `.`).
-- **ODBC Driver 18 for SQL Server** (Yêu cầu bắt buộc để Python có thể kết nối với SQL Server qua thư viện `pyodbc`).
+- **PostgreSQL 16** đang chạy trên máy (`localhost:5432`). Chọn một trong hai cách:
+  - Bộ cài Windows từ [postgresql.org/download/windows](https://www.postgresql.org/download/windows/) (đi kèm `psql` và pgAdmin).
+  - Hoặc Docker: `docker run -d --name gsports-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16`
+- **Redis**: không bắt buộc khi chạy local. Để trống `REDIS_URL` thì chat dùng InMemory (đủ cho `runserver` một process).
 
 ---
 
@@ -54,18 +56,49 @@ python -m pip install --upgrade pip setuptools wheel
 pip install -r requirements.txt
 ```
 
-*(Lưu ý: Các thư viện chính bao gồm `Django`, `mssql-django`, `pyodbc`, `pillow` và `python-decouple`).*
+*(Lưu ý: Các thư viện chính bao gồm `Django`, `psycopg` (driver PostgreSQL), `channels`/`daphne`, `pillow`, `python-decouple` và `whitenoise`).*
 
-### Bước 4: Chạy Migrations (Khởi tạo Database)
+### Bước 4: Tạo Database PostgreSQL
 
-Dự án sử dụng cơ sở dữ liệu **GSportsDB** trên SQL Server. Hãy mở SQL Server Management Studio (SSMS) và tạo một database trống có tên là `GSportsDB` trước (hoặc đảm bảo database này đã tồn tại trên `localhost`), sau đó chạy lệnh sau để khởi tạo cấu trúc bảng:
+Tạo user và database `gsports` (mật khẩu ví dụ `gsports`, đổi tuỳ ý):
 
 ```powershell
-python manage.py makemigrations
+psql -U postgres -h localhost -c "CREATE USER gsports WITH PASSWORD 'gsports';"
+psql -U postgres -h localhost -c "CREATE DATABASE gsports OWNER gsports;"
+```
+
+*(Nếu dùng Docker và máy chưa có `psql`: thay `psql` bằng `docker exec -it gsports-pg psql`, bỏ `-h localhost`.)*
+
+### Bước 5: Cấu hình biến môi trường (.env)
+
+Mọi cấu hình (DB, SECRET_KEY, DEBUG...) đọc từ file `.env` ở thư mục gốc. File này đã nằm trong `.gitignore`, **không commit**.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Mở `.env` và chỉnh tối thiểu:
+
+```ini
+DEBUG=True
+DB_NAME=gsports
+DB_USER=gsports
+DB_PASSWORD=gsports
+DB_HOST=localhost
+DB_PORT=5432
+```
+
+`SECRET_KEY` có thể để trống khi `DEBUG=True` (dùng khoá dev mặc định). Khi `DEBUG=False` bắt buộc phải đặt `SECRET_KEY`.
+
+### Bước 6: Chạy Migrations (Khởi tạo cấu trúc bảng)
+
+```powershell
 python manage.py migrate
 ```
 
-### Bước 5: Đổ dữ liệu mẫu (Seed Data)
+*(Chỉ chạy `makemigrations` khi bạn sửa model. Migration mới phải commit cùng thay đổi model.)*
+
+### Bước 7: Đổ dữ liệu mẫu (Seed Data)
 
 Dự án GSports có tích hợp sẵn lệnh tự động sinh ra dữ liệu mẫu thực tế (Users, Venues, Fields, Bookings, v.v.) để thuận tiện cho việc thiết kế giao diện và kiểm thử logic.
 
@@ -77,17 +110,28 @@ $env:PYTHONIOENCODING='utf-8'
 python manage.py seed_data --flush
 ```
 
-### Bước 6: Khởi chạy Máy chủ Phát triển (Development Server)
+### Bước 8: Khởi chạy Máy chủ Phát triển (Development Server)
 
 ```powershell
 python manage.py runserver
 ```
 
-Mở trình duyệt và truy cập [http://127.0.0.1:8000/](http://127.0.0.1:8000/) để trải nghiệm hệ thống.
+Mở trình duyệt và truy cập [http://127.0.0.1:8000/](http://127.0.0.1:8000/) để trải nghiệm hệ thống. Kiểm tra nhanh kết nối DB: [http://127.0.0.1:8000/readyz](http://127.0.0.1:8000/readyz) phải trả về `"database": "up"`.
 
 ---
 
-## 3. Các Lệnh Thông dụng Khác
+## 3. Chuyển từ SQL Server (máy đã cài theo hướng dẫn cũ)
+
+Dữ liệu cũ trong `GSportsDB` (SQL Server) **không tự chuyển sang**. Đây là dữ liệu dev nên không cần chuyển: làm Bước 4 → 7 ở trên để tạo DB PostgreSQL mới và seed lại. Sau đó có thể gỡ `mssql-django`/`pyodbc` khỏi môi trường ảo:
+
+```powershell
+pip uninstall -y mssql-django pyodbc
+pip install -r requirements.txt
+```
+
+---
+
+## 4. Các Lệnh Thông dụng Khác
 
 ```powershell
 # Thoát khỏi môi trường ảo (Virtual Environment)
@@ -96,6 +140,9 @@ deactivate
 # Tạo tài khoản Admin quản trị thủ công (trong trường hợp bạn không chạy seed_data)
 python manage.py createsuperuser
 
-# Chạy các ca kiểm thử tự động (Unit Tests) khi cần
+# Chạy các ca kiểm thử tự động (Unit Tests) khi cần (dùng SQLite, không cần PostgreSQL)
 python manage.py test
+
+# Huỷ các booking PENDING đã quá hạn giữ chỗ (trên K8s chạy tự động bằng CronJob)
+python manage.py cancel_expired_bookings
 ```

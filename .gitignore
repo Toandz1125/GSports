@@ -11,3 +11,7 @@ runserver8001.out.log
 rf.md
 structure_of_report.md
 config\__pycache__\
+.env
+staticfiles/
+k8s/02-secret.yaml
+test_db.sqlite3
